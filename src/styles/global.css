@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f4f5fb;
+  --surface: #fff;
+  --surface-strong: #f8f8fd;
+  --text: #1e1b2e;
+  --muted: #6b6880;
+  --border: #e4e3ef;
+  --accent: #5b5bd6;
+  --accent-strong: #4a4ac4;
+  --accent-soft: #ecebff;
+  --danger: #c2414b;
+  --shadow: 0 18px 40px -24px rgb(30 27 46 / 45%);
+  --radius: 14px;
+  --font-sans:
+    "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei",
+    sans-serif;
+  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  font-family: var(--font-sans);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14121f;
+    --surface: #1d1a2b;
+    --surface-strong: #242135;
+    --text: #ecebf5;
+    --muted: #a4a0b8;
+    --border: #312d45;
+    --accent: #8b8bf5;
+    --accent-strong: #a5a5ff;
+    --accent-soft: #2b2845;
+    --danger: #ff8a93;
+    --shadow: 0 18px 40px -24px rgb(0 0 0 / 70%);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
