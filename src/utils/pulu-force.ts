@@ -1,0 +1,67 @@
+/**
+ * PULU 页面用来读取“强制钢琴简谱”开关的本地标记。
+ * 该标记由隔离世界的内容脚本写入，MAIN world 脚本在 document_start 同步读取。
+ */
+export const PULU_FORCE_JIANPU_FLAG_KEY = 'jiankey:pulu-force-jianpu';
+
+export type PuluDetailInfoPayload = {
+  data?: {
+    opern_info?: {
+      open_type?: number;
+      instruments?: number;
+      opern_type_name?: string;
+      opern_draw_type_name?: string;
+    };
+  };
+};
+
+export const PULU_PIANO_AI_SOLO_TYPE_NAME = 'AI独奏谱';
+
+export function isPuluDetailInfoUrl(rawUrl: string | URL): boolean {
+  try {
+    const url = new URL(String(rawUrl), location.href);
+
+    return url.pathname.endsWith('/opern/v1/detail/info');
+  } catch {
+    return false;
+  }
+}
+
+export function isPuluSheetPath(pathname: string): boolean {
+  return pathname.startsWith('/sheet/') || pathname.startsWith('/m/sheet/');
+}
+
+export function isForceJianpuEnabled(): boolean {
+  try {
+    return localStorage.getItem(PULU_FORCE_JIANPU_FLAG_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * 把详情接口中的钢琴 AI独奏谱从五线谱修正为固定调简谱。
+ * 只处理 open_type=3、instruments=3、opern_type_name=AI独奏谱 的谱面。
+ * 返回是否发生了修改。
+ */
+export function forceJianpuInDetailPayload(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object') {
+    return false;
+  }
+
+  const info = (payload as PuluDetailInfoPayload).data?.opern_info;
+
+  if (
+    !info ||
+    Number(info.open_type) !== 3 ||
+    Number(info.instruments) !== 3 ||
+    info.opern_type_name?.trim() !== PULU_PIANO_AI_SOLO_TYPE_NAME
+  ) {
+    return false;
+  }
+
+  info.instruments = 4;
+  info.opern_draw_type_name = '钢琴简谱';
+
+  return true;
+}

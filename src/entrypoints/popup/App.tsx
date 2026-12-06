@@ -5,29 +5,195 @@ import {
   GET_PAGE_INFO,
   type GetPageInfoMessage,
   type PageInfo,
+  SET_PULU_FORCE_JIANPU,
+  type SetPuluForceJianpuMessage,
+  type SetPuluForceJianpuResponse,
 } from '@/utils/messages';
-import { getSettings } from '@/utils/settings';
+import { DEFAULT_SETTINGS, getSettings, saveSettings } from '@/utils/settings';
+import {
+  getSupportedSite,
+  type SiteFeature,
+  SUPPORTED_SITES,
+  type SupportedSite,
+} from '@/utils/sites';
 
 import './App.css';
 
+type Detection =
+  | { status: 'checking' }
+  | { status: 'ready'; page: PageInfo; site: SupportedSite }
+  | { status: 'unsupported'; page: PageInfo | null }
+  | { status: 'error' };
+
+interface StatusView {
+  tone: 'checking' | 'supported' | 'unsupported' | 'error';
+  badge: string;
+  title: string;
+  detail: string;
+}
+
+interface FeatureCardProps {
+  feature: SiteFeature;
+  forceJianpu: boolean;
+  forceBusy: boolean;
+  forceError: string;
+  onToggleForceJianpu: (enabled: boolean) => void;
+}
+
+function describePage(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+function toStatusView(detection: Detection): StatusView {
+  switch (detection.status) {
+    case 'checking':
+      return {
+        tone: 'checking',
+        badge: '检测中',
+        title: '正在检测当前网站',
+        detail: '请稍候…',
+      };
+    case 'ready':
+      return {
+        tone: 'supported',
+        badge: '已支持',
+        title: '已命中支持的网站',
+        detail: `${detection.site.name} · ${
+          detection.page.title || describePage(detection.page.url)
+        }`,
+      };
+    case 'unsupported': {
+      const supportedNames = SUPPORTED_SITES.map((site) => site.name).join(
+        '、',
+      );
+
+      return {
+        tone: 'unsupported',
+        badge: '暂不支持',
+        title: '未命中支持的网站',
+        detail: detection.page
+          ? `当前页面为 ${describePage(
+              detection.page.url,
+            )}，目前支持：${supportedNames}`
+          : `目前支持：${supportedNames}`,
+      };
+    }
+    case 'error':
+      return {
+        tone: 'error',
+        badge: '检测失败',
+        title: '无法检测当前网站',
+        detail: '请刷新页面后重试，浏览器内置页面不支持检测。',
+      };
+  }
+}
+
+function FeatureCard({
+  feature,
+  forceJianpu,
+  forceBusy,
+  forceError,
+  onToggleForceJianpu,
+}: FeatureCardProps) {
+  const [notice, setNotice] = useState('');
+
+  return (
+    <article className="card feature">
+      <div className="feature-header">
+        <span className="feature-glyph" aria-hidden="true">
+          {feature.symbol}
+        </span>
+        <div className="feature-copy">
+          <h3>{feature.name}</h3>
+          <p>{feature.description}</p>
+        </div>
+      </div>
+
+      {feature.control === 'switch' ? (
+        <>
+          <div className="switch-row">
+            <span className={`switch-state${forceJianpu ? ' is-on' : ''}`}>
+              {forceJianpu ? '已开启' : '已关闭'}
+            </span>
+            <button
+              type="button"
+              className={`switch${forceJianpu ? ' is-on' : ''}`}
+              role="switch"
+              aria-checked={forceJianpu}
+              aria-label={`${feature.name}，当前${
+                forceJianpu ? '已开启' : '已关闭'
+              }`}
+              disabled={forceBusy}
+              onClick={() => onToggleForceJianpu(!forceJianpu)}
+            >
+              <span className="switch-thumb" aria-hidden="true" />
+            </button>
+          </div>
+
+          <p className="feature-hint">切换后会自动刷新当前页面。</p>
+
+          {forceError ? (
+            <p className="feature-error" role="alert">
+              {forceError}
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="primary"
+            onClick={() =>
+              setNotice(`${feature.name}能力正在开发中，将在后续版本接入。`)
+            }
+          >
+            {feature.actionLabel}
+          </button>
+
+          {notice ? (
+            <p className="notice" role="status">
+              {notice}
+            </p>
+          ) : null}
+        </>
+      )}
+    </article>
+  );
+}
+
 function App() {
   const [greeting, setGreeting] = useState('');
-  const [pageInfo, setPageInfo] = useState<PageInfo | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [forceJianpu, setForceJianpu] = useState(
+    DEFAULT_SETTINGS.puluForceJianpu,
+  );
+  const [forceBusy, setForceBusy] = useState(false);
+  const [forceError, setForceError] = useState('');
+  const [detection, setDetection] = useState<Detection>({ status: 'checking' });
+  const [activeTabId, setActiveTabId] = useState<number | null>(null);
   const version = browser.runtime.getManifest().version;
 
   useEffect(() => {
-    void getSettings().then((settings) => setGreeting(settings.greeting));
+    let active = true;
+
+    void getSettings().then((settings) => {
+      if (active) {
+        setGreeting(settings.greeting);
+        setForceJianpu(settings.puluForceJianpu);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const openOptions = useCallback(() => {
-    void browser.runtime.openOptionsPage();
-  }, []);
-
-  const readPageInfo = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const inspectActiveTab = useCallback(async () => {
+    setDetection({ status: 'checking' });
+    setForceError('');
 
     try {
       const [tab] = await browser.tabs.query({
@@ -39,17 +205,70 @@ function App() {
         throw new Error('No active tab');
       }
 
-      const info = await browser.tabs.sendMessage<GetPageInfoMessage, PageInfo>(
+      setActiveTabId(tab.id);
+
+      const page = await browser.tabs.sendMessage<GetPageInfoMessage, PageInfo>(
         tab.id,
         { type: GET_PAGE_INFO },
       );
-      setPageInfo(info);
+      const site = getSupportedSite(page.siteId);
+
+      setDetection(
+        site
+          ? { status: 'ready', page, site }
+          : { status: 'unsupported', page },
+      );
     } catch {
-      setError('无法读取当前页面，请刷新页面后重试（浏览器内置页面不支持）。');
-    } finally {
-      setLoading(false);
+      setActiveTabId(null);
+      setDetection({ status: 'error' });
     }
   }, []);
+
+  useEffect(() => {
+    void inspectActiveTab();
+  }, [inspectActiveTab]);
+
+  const openOptions = useCallback(() => {
+    void browser.runtime.openOptionsPage();
+  }, []);
+
+  const handleToggleForceJianpu = useCallback(
+    async (enabled: boolean) => {
+      if (!activeTabId) {
+        setForceError('未找到当前标签页，请刷新后重试。');
+        return;
+      }
+
+      setForceJianpu(enabled);
+      setForceBusy(true);
+      setForceError('');
+
+      try {
+        await saveSettings({ puluForceJianpu: enabled });
+        const response = await browser.tabs.sendMessage<
+          SetPuluForceJianpuMessage,
+          SetPuluForceJianpuResponse
+        >(activeTabId, {
+          type: SET_PULU_FORCE_JIANPU,
+          enabled,
+        });
+
+        if (!response?.ok) {
+          throw new Error('Unsupported page');
+        }
+      } catch {
+        setForceJianpu(!enabled);
+        await saveSettings({ puluForceJianpu: !enabled }).catch(() => {});
+        setForceError('切换失败，请刷新页面后重试。');
+      } finally {
+        setForceBusy(false);
+      }
+    },
+    [activeTabId],
+  );
+
+  const status = toStatusView(detection);
+  const site = detection.status === 'ready' ? detection.site : null;
 
   return (
     <div className="app">
@@ -87,38 +306,48 @@ function App() {
         </button>
       </header>
 
-      <main className="card">
-        <h2>当前页面</h2>
-        {pageInfo ? (
-          <dl className="page-info">
-            <div>
-              <dt>标题</dt>
-              <dd title={pageInfo.title}>{pageInfo.title || '（无标题）'}</dd>
-            </div>
-            <div>
-              <dt>地址</dt>
-              <dd title={pageInfo.url}>{pageInfo.url}</dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="muted">
-            读取当前标签页的标题和地址，验证内容脚本是否正常注入。
-          </p>
-        )}
-        <button
-          type="button"
-          className="primary"
-          onClick={readPageInfo}
-          disabled={loading}
-        >
-          {loading ? '读取中…' : '读取当前页面'}
-        </button>
-        {error ? (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </main>
+      <section className={`card site-card site-card--${status.tone}`}>
+        <div className="site-card-header">
+          <h2>当前网站</h2>
+          <span className={`site-badge site-badge--${status.tone}`}>
+            {status.badge}
+          </span>
+        </div>
+        <div className="site-summary">
+          <span className="site-dot" aria-hidden="true" />
+          <div className="site-body" aria-live="polite">
+            <span className="site-title">{status.title}</span>
+            <span className="site-detail" title={status.detail}>
+              {status.detail}
+            </span>
+          </div>
+          {detection.status === 'error' ? (
+            <button
+              type="button"
+              className="site-retry"
+              onClick={() => void inspectActiveTab()}
+            >
+              重新检测
+            </button>
+          ) : null}
+        </div>
+      </section>
+
+      {site ? (
+        <section className="features">
+          <h2 className="section-title">可用功能</h2>
+          {site.features.map((feature) => (
+            <FeatureCard
+              key={feature.id}
+              feature={feature}
+              forceJianpu={forceJianpu}
+              forceBusy={forceBusy}
+              forceError={feature.control === 'switch' ? forceError : ''}
+              onToggleForceJianpu={handleToggleForceJianpu}
+            />
+          ))}
+        </section>
+      ) : null}
 
       <footer className="footer">
         <span>v{version}</span>

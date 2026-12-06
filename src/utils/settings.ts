@@ -2,10 +2,13 @@ import { browser } from 'wxt/browser';
 
 export interface Settings {
   greeting: string;
+  /** 修正 PULU 网页端把简谱入口的钢琴谱渲染成五线谱的问题。 */
+  puluForceJianpu: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   greeting: '你好，JianKey',
+  puluForceJianpu: true,
 };
 
 const STORAGE_KEY = 'settings';
@@ -17,6 +20,10 @@ export async function getSettings(): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...stored };
 }
 
-export async function saveSettings(settings: Settings): Promise<void> {
-  await browser.storage.local.set({ [STORAGE_KEY]: settings });
+export async function saveSettings(patch: Partial<Settings>): Promise<void> {
+  const current = await getSettings();
+
+  await browser.storage.local.set({
+    [STORAGE_KEY]: { ...current, ...patch },
+  });
 }

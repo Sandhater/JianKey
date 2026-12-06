@@ -54,7 +54,8 @@ pnpm dev
 src/
 ├── entrypoints/
 │   ├── background.ts      # Service worker
-│   ├── content.ts         # 内容脚本
+│   ├── content.ts         # 内容脚本（页面信息、PULU 开关标记同步）
+│   ├── pulu-force.content.ts # MAIN world：修正 PULU 钢琴简谱渲染
 │   ├── popup/             # 工具栏弹窗（React）
 │   └── options/           # 设置页（React）
 ├── public/
@@ -63,7 +64,9 @@ src/
 │   └── global.css         # 全局样式与主题变量
 └── utils/
     ├── messages.ts        # 消息类型定义
-    └── settings.ts        # 存储读写（问候语设置）
+    ├── pulu-force.ts      # PULU 详情响应改写逻辑
+    ├── sites.ts           # 支持网站与功能注册表
+    └── settings.ts        # 存储读写（设置）
 ```
 
 `@` 别名指向 `src/`，例如 `import { getSettings } from '@/utils/settings'`。
