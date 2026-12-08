@@ -1,15 +1,21 @@
 import {
+  APPLY_PULU_FLAT_TO_SHARP,
+  type ApplyPuluFlatToSharpMessage,
   GET_PAGE_INFO,
   type PageInfo,
   SET_PULU_FORCE_JIANPU,
   type SetPuluForceJianpuMessage,
-  type SetPuluForceJianpuResponse,
+  type SetPuluSettingResponse,
 } from '@/utils/messages';
-import { PULU_FORCE_JIANPU_FLAG_KEY } from '@/utils/pulu-force';
+import {
+  PULU_FLAT_TO_SHARP_PAGE_EVENT,
+  PULU_FORCE_JIANPU_FLAG_KEY,
+  type PuluFlatToSharpAction,
+} from '@/utils/pulu-force';
 import { getSettings } from '@/utils/settings';
 import { findSupportedSite, isPuluOrigin } from '@/utils/sites';
 
-function syncPuluForceJianpuFlag() {
+function syncPuluFlags() {
   if (!isPuluOrigin(location.href)) {
     return;
   }
@@ -30,11 +36,20 @@ function syncPuluForceJianpuFlag() {
     });
 }
 
+function setLocalFlag(key: string, enabled: boolean): boolean {
+  try {
+    localStorage.setItem(key, enabled ? '1' : '0');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default defineContentScript({
   matches: ['http://*/*', 'https://*/*'],
   runAt: 'document_start',
   main() {
-    syncPuluForceJianpuFlag();
+    syncPuluFlags();
 
     browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.type === GET_PAGE_INFO) {
@@ -47,26 +62,45 @@ export default defineContentScript({
       }
 
       if (message?.type === SET_PULU_FORCE_JIANPU) {
-        const { enabled, reload = true } = message as SetPuluForceJianpuMessage;
-        const supported = isPuluOrigin(location.href);
-
-        if (supported) {
-          try {
-            localStorage.setItem(
-              PULU_FORCE_JIANPU_FLAG_KEY,
-              enabled ? '1' : '0',
-            );
-          } catch {
-            sendResponse({ ok: false } satisfies SetPuluForceJianpuResponse);
-            return;
-          }
-
-          if (reload) {
-            window.setTimeout(() => location.reload(), 50);
-          }
+        if (!isPuluOrigin(location.href)) {
+          sendResponse({ ok: false } satisfies SetPuluSettingResponse);
+          return;
         }
 
-        sendResponse({ ok: supported } satisfies SetPuluForceJianpuResponse);
+        const { enabled, reload = true } = message as SetPuluForceJianpuMessage;
+
+        if (!setLocalFlag(PULU_FORCE_JIANPU_FLAG_KEY, enabled)) {
+          sendResponse({ ok: false } satisfies SetPuluSettingResponse);
+          return;
+        }
+
+        sendResponse({ ok: true } satisfies SetPuluSettingResponse);
+
+        if (reload) {
+          window.setTimeout(() => location.reload(), 50);
+        }
+        return;
+      }
+
+      if (message?.type === APPLY_PULU_FLAT_TO_SHARP) {
+        if (!isPuluOrigin(location.href)) {
+          sendResponse({ ok: false } satisfies SetPuluSettingResponse);
+          return;
+        }
+
+        const { action } = message as ApplyPuluFlatToSharpMessage;
+        const normalized: PuluFlatToSharpAction =
+          action === 'restore' ? 'restore' : 'convert';
+
+        window.postMessage(
+          {
+            type: PULU_FLAT_TO_SHARP_PAGE_EVENT,
+            action: normalized,
+          },
+          location.origin,
+        );
+
+        sendResponse({ ok: true } satisfies SetPuluSettingResponse);
       }
     });
   },

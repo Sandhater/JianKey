@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 
 export interface Settings {
   greeting: string;
-  /** 修正 PULU 网页端把简谱入口的钢琴谱渲染成五线谱的问题。 */
+  /** 修正 PULU 网页端把钢琴 AI独奏谱渲染成五线谱的问题。 */
   puluForceJianpu: boolean;
 }
 

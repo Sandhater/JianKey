@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import {
+  APPLY_PULU_FLAT_TO_SHARP,
+  type ApplyPuluFlatToSharpMessage,
   GET_PAGE_INFO,
   type GetPageInfoMessage,
   type PageInfo,
   SET_PULU_FORCE_JIANPU,
   type SetPuluForceJianpuMessage,
-  type SetPuluForceJianpuResponse,
+  type SetPuluSettingResponse,
 } from '@/utils/messages';
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '@/utils/settings';
 import {
@@ -37,7 +39,11 @@ interface FeatureCardProps {
   forceJianpu: boolean;
   forceBusy: boolean;
   forceError: string;
+  convertBusy: boolean;
+  convertError: string;
+  convertNotice: string;
   onToggleForceJianpu: (enabled: boolean) => void;
+  onFlatToSharpAction: (action: 'convert' | 'restore') => void;
 }
 
 function describePage(url: string): string {
@@ -97,9 +103,14 @@ function FeatureCard({
   forceJianpu,
   forceBusy,
   forceError,
+  convertBusy,
+  convertError,
+  convertNotice,
   onToggleForceJianpu,
+  onFlatToSharpAction,
 }: FeatureCardProps) {
   const [notice, setNotice] = useState('');
+  const isFlatToSharp = feature.id === 'flat-to-sharp';
 
   return (
     <article className="card feature">
@@ -142,6 +153,48 @@ function FeatureCard({
             </p>
           ) : null}
         </>
+      ) : isFlatToSharp ? (
+        <>
+          <div className="action-row">
+            <button
+              type="button"
+              className="primary action-button"
+              disabled={!forceJianpu || convertBusy}
+              onClick={() => onFlatToSharpAction('convert')}
+            >
+              {convertBusy ? '处理中…' : feature.actionLabel}
+            </button>
+
+            {feature.secondaryActionLabel ? (
+              <button
+                type="button"
+                className="secondary action-button"
+                disabled={!forceJianpu || convertBusy}
+                onClick={() => onFlatToSharpAction('restore')}
+              >
+                {feature.secondaryActionLabel}
+              </button>
+            ) : null}
+          </div>
+
+          <p className="feature-hint">
+            {!forceJianpu
+              ? '请先开启“强制钢琴简谱显示”。'
+              : '两个按钮可重复点击，互不影响。'}
+          </p>
+
+          {convertNotice ? (
+            <p className="notice" role="status">
+              {convertNotice}
+            </p>
+          ) : null}
+
+          {convertError ? (
+            <p className="feature-error" role="alert">
+              {convertError}
+            </p>
+          ) : null}
+        </>
       ) : (
         <>
           <button
@@ -172,6 +225,9 @@ function App() {
   );
   const [forceBusy, setForceBusy] = useState(false);
   const [forceError, setForceError] = useState('');
+  const [convertBusy, setConvertBusy] = useState(false);
+  const [convertError, setConvertError] = useState('');
+  const [convertNotice, setConvertNotice] = useState('');
   const [detection, setDetection] = useState<Detection>({ status: 'checking' });
   const [activeTabId, setActiveTabId] = useState<number | null>(null);
   const version = browser.runtime.getManifest().version;
@@ -194,6 +250,8 @@ function App() {
   const inspectActiveTab = useCallback(async () => {
     setDetection({ status: 'checking' });
     setForceError('');
+    setConvertError('');
+    setConvertNotice('');
 
     try {
       const [tab] = await browser.tabs.query({
@@ -247,7 +305,7 @@ function App() {
         await saveSettings({ puluForceJianpu: enabled });
         const response = await browser.tabs.sendMessage<
           SetPuluForceJianpuMessage,
-          SetPuluForceJianpuResponse
+          SetPuluSettingResponse
         >(activeTabId, {
           type: SET_PULU_FORCE_JIANPU,
           enabled,
@@ -265,6 +323,47 @@ function App() {
       }
     },
     [activeTabId],
+  );
+
+  const handleFlatToSharpAction = useCallback(
+    async (action: 'convert' | 'restore') => {
+      if (!forceJianpu) {
+        setConvertError('请先开启“强制钢琴简谱显示”。');
+        return;
+      }
+
+      if (!activeTabId) {
+        setConvertError('未找到当前标签页，请刷新后重试。');
+        return;
+      }
+
+      setConvertBusy(true);
+      setConvertError('');
+      setConvertNotice('');
+
+      try {
+        const response = await browser.tabs.sendMessage<
+          ApplyPuluFlatToSharpMessage,
+          SetPuluSettingResponse
+        >(activeTabId, {
+          type: APPLY_PULU_FLAT_TO_SHARP,
+          action,
+        });
+
+        if (!response?.ok) {
+          throw new Error('Unsupported page');
+        }
+
+        setConvertNotice(
+          action === 'convert' ? '已转换为升半音显示。' : '已恢复降半音显示。',
+        );
+      } catch {
+        setConvertError('操作失败，请刷新页面后重试。');
+      } finally {
+        setConvertBusy(false);
+      }
+    },
+    [activeTabId, forceJianpu],
   );
 
   const status = toStatusView(detection);
@@ -343,7 +442,13 @@ function App() {
               forceJianpu={forceJianpu}
               forceBusy={forceBusy}
               forceError={feature.control === 'switch' ? forceError : ''}
+              convertBusy={convertBusy}
+              convertError={feature.id === 'flat-to-sharp' ? convertError : ''}
+              convertNotice={
+                feature.id === 'flat-to-sharp' ? convertNotice : ''
+              }
               onToggleForceJianpu={handleToggleForceJianpu}
+              onFlatToSharpAction={handleFlatToSharpAction}
             />
           ))}
         </section>

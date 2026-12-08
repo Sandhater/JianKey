@@ -2,6 +2,8 @@ import type { SupportedSiteId } from '@/utils/sites';
 
 export const GET_PAGE_INFO = 'jiankey:get-page-info' as const;
 export const SET_PULU_FORCE_JIANPU = 'jiankey:set-pulu-force-jianpu' as const;
+export const APPLY_PULU_FLAT_TO_SHARP =
+  'jiankey:apply-pulu-flat-to-sharp' as const;
 
 export interface PageInfo {
   title: string;
@@ -21,6 +23,11 @@ export interface SetPuluForceJianpuMessage {
   reload?: boolean;
 }
 
-export interface SetPuluForceJianpuResponse {
+export interface ApplyPuluFlatToSharpMessage {
+  type: typeof APPLY_PULU_FLAT_TO_SHARP;
+  action: 'convert' | 'restore';
+}
+
+export interface SetPuluSettingResponse {
   ok: boolean;
 }

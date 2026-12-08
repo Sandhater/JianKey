@@ -8,6 +8,7 @@ export type SiteFeature =
       symbol: string;
       control: 'action';
       actionLabel: string;
+      secondaryActionLabel?: string;
     }
   | {
       id: string;
@@ -81,10 +82,12 @@ export const SUPPORTED_SITES: readonly SupportedSite[] = [
       {
         id: 'flat-to-sharp',
         name: '降半音转升半音',
-        description: '将曲谱中的降半音（♭）改写为等音升半音（♯）表示。',
+        description:
+          '将固定调简谱中的降半音（♭）及和弦根音改写为等音升半音（♯）表示。',
         symbol: '♭ → ♯',
         control: 'action',
         actionLabel: '转换为升半音',
+        secondaryActionLabel: '恢复降半音显示',
       },
     ],
   },

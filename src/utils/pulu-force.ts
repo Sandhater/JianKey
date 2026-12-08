@@ -3,6 +3,10 @@
  * 该标记由隔离世界的内容脚本写入，MAIN world 脚本在 document_start 同步读取。
  */
 export const PULU_FORCE_JIANPU_FLAG_KEY = 'jiankey:pulu-force-jianpu';
+export const PULU_FLAT_TO_SHARP_PAGE_EVENT =
+  'jiankey:pulu-flat-to-sharp-action';
+
+export type PuluFlatToSharpAction = 'convert' | 'restore';
 
 export type PuluDetailInfoPayload = {
   data?: {
@@ -37,6 +41,41 @@ export function isForceJianpuEnabled(): boolean {
   } catch {
     return true;
   }
+}
+
+const FLAT_TO_SHARP_ROOT: Record<string, string> = {
+  Cb: 'B',
+  Db: 'C#',
+  Eb: 'D#',
+  Fb: 'E',
+  Gb: 'F#',
+  Ab: 'G#',
+  Bb: 'A#',
+};
+
+/**
+ * 把和弦根音中的降号改成等音升号，保留和弦后缀与转位低音。
+ * 例：Ab -> G#、Bbsus4 -> A#sus4、Cm/Gb -> Cm/F#。
+ */
+export function convertPuluChordSymbolText(text: string): string {
+  const convertPart = (part: string): string => {
+    const match = /^([A-G])(b|#)?(.*)$/.exec(part);
+
+    if (!match) {
+      return part;
+    }
+
+    const root = `${match[1]}${match[2] ?? ''}`;
+    const suffix = match[3] ?? '';
+
+    return `${FLAT_TO_SHARP_ROOT[root] ?? root}${suffix}`;
+  };
+
+  const parts = text.split('/');
+  const convertedMain = convertPart(parts[0] ?? '');
+  const bass = parts.slice(1).join('/');
+
+  return bass ? `${convertedMain}/${convertPart(bass)}` : convertedMain;
 }
 
 /**
