@@ -12,17 +12,13 @@
 }
 
 .logo {
-  display: grid;
+  display: block;
   flex-shrink: 0;
-  place-items: center;
   width: 52px;
   height: 52px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #4f46e5, #06b6d4);
-  box-shadow: 0 12px 24px -14px rgb(79 70 229 / 80%);
-  color: #fff;
-  font-size: 26px;
-  font-weight: 700;
+  border-radius: 11px;
+  box-shadow: 0 12px 24px -14px rgb(30 38 56 / 55%);
+  object-fit: contain;
 }
 
 .page-header h1 {

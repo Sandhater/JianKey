@@ -23,17 +23,13 @@
 }
 
 .logo {
-  display: grid;
+  display: block;
   flex-shrink: 0;
-  place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #4f46e5, #06b6d4);
-  box-shadow: 0 8px 18px -10px rgb(79 70 229 / 80%);
-  color: #fff;
-  font-size: 19px;
-  font-weight: 700;
+  border-radius: 8px;
+  box-shadow: 0 8px 18px -10px rgb(30 38 56 / 55%);
+  object-fit: contain;
 }
 
 .brand-text {

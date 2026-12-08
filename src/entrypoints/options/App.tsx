@@ -48,9 +48,7 @@ function App() {
   return (
     <main className="page">
       <header className="page-header">
-        <span className="logo" aria-hidden="true">
-          J
-        </span>
+        <img className="logo" src="/icon/128.png" alt="" aria-hidden="true" />
         <div>
           <h1>JianKey 设置</h1>
           <p>配置扩展在弹窗中展示的问候语。</p>

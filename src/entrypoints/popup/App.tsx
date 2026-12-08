@@ -373,9 +373,7 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="brand">
-          <span className="logo" aria-hidden="true">
-            J
-          </span>
+          <img className="logo" src="/icon/128.png" alt="" aria-hidden="true" />
           <div className="brand-text">
             <h1>JianKey</h1>
             <p>{greeting || '正在加载…'}</p>
