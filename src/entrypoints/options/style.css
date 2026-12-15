@@ -1,8 +1,12 @@
 body {
-  display: flex;
-  justify-content: center;
   min-height: 100vh;
   padding: 48px 24px 64px;
+}
+
+#root {
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 
 @media (max-width: 560px) {

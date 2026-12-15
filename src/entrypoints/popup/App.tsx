@@ -15,7 +15,6 @@ import { DEFAULT_SETTINGS, getSettings, saveSettings } from '@/utils/settings';
 import {
   getSupportedSite,
   type SiteFeature,
-  SUPPORTED_SITES,
   type SupportedSite,
 } from '@/utils/sites';
 
@@ -29,197 +28,193 @@ type Detection =
 
 interface StatusView {
   tone: 'checking' | 'supported' | 'unsupported' | 'error';
-  badge: string;
-  title: string;
-  detail: string;
+  text: string;
 }
 
-interface FeatureCardProps {
-  feature: SiteFeature;
+type SwitchFeature = Extract<SiteFeature, { control: 'switch' }>;
+type ActionFeature = Extract<SiteFeature, { control: 'action' }>;
+
+interface SwitchRowProps {
+  feature: SwitchFeature;
+  enabled: boolean;
+  busy: boolean;
+  error: string;
+  onToggle: (enabled: boolean) => void;
+}
+
+interface TransposeRowProps {
+  feature: ActionFeature;
+  enabled: boolean;
+  busy: boolean;
+  notice: string;
+  error: string;
+  onAction: (action: 'convert' | 'restore') => void;
+}
+
+interface ControlSheetProps {
+  site: SupportedSite;
   forceJianpu: boolean;
   forceBusy: boolean;
   forceError: string;
   convertBusy: boolean;
-  convertError: string;
   convertNotice: string;
+  convertError: string;
   onToggleForceJianpu: (enabled: boolean) => void;
   onFlatToSharpAction: (action: 'convert' | 'restore') => void;
-}
-
-function describePage(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
 }
 
 function toStatusView(detection: Detection): StatusView {
   switch (detection.status) {
     case 'checking':
-      return {
-        tone: 'checking',
-        badge: '检测中',
-        title: '正在检测当前网站',
-        detail: '请稍候…',
-      };
+      return { tone: 'checking', text: '正在读取当前页面…' };
     case 'ready':
-      return {
-        tone: 'supported',
-        badge: '已支持',
-        title: '已命中支持的网站',
-        detail: `${detection.site.name} · ${
-          detection.page.title || describePage(detection.page.url)
-        }`,
-      };
-    case 'unsupported': {
-      const supportedNames = SUPPORTED_SITES.map((site) => site.name).join(
-        '、',
-      );
-
-      return {
-        tone: 'unsupported',
-        badge: '暂不支持',
-        title: '未命中支持的网站',
-        detail: detection.page
-          ? `当前页面为 ${describePage(
-              detection.page.url,
-            )}，目前支持：${supportedNames}`
-          : `目前支持：${supportedNames}`,
-      };
-    }
+      return { tone: 'supported', text: `${detection.site.name} · 已就绪` };
+    case 'unsupported':
+      return { tone: 'unsupported', text: '当前页面暂不支持' };
     case 'error':
-      return {
-        tone: 'error',
-        badge: '检测失败',
-        title: '无法检测当前网站',
-        detail: '请刷新页面后重试，浏览器内置页面不支持检测。',
-      };
+      return { tone: 'error', text: '无法读取当前页面' };
   }
 }
 
-function FeatureCard({
+function SwitchRow({
   feature,
+  enabled,
+  busy,
+  error,
+  onToggle,
+}: SwitchRowProps) {
+  return (
+    <div className="sheet-section">
+      <div className="primary-row">
+        <span className="key-chip" aria-hidden="true">
+          {feature.symbol}
+        </span>
+        <div className="row-copy">
+          <h2>{feature.name}</h2>
+          <p>{feature.description}</p>
+        </div>
+        <button
+          type="button"
+          className={`switch${enabled ? ' is-on' : ''}`}
+          role="switch"
+          aria-checked={enabled}
+          aria-label={`${feature.name}，当前${enabled ? '已开启' : '已关闭'}`}
+          disabled={busy}
+          onClick={() => onToggle(!enabled)}
+        >
+          <span className="switch-thumb" aria-hidden="true" />
+        </button>
+      </div>
+      {error ? (
+        <p className="feedback feedback--error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function TransposeRow({
+  feature,
+  enabled,
+  busy,
+  notice,
+  error,
+  onAction,
+}: TransposeRowProps) {
+  return (
+    <div className="sheet-section">
+      <div className="section-head">
+        <span className="section-rule" aria-hidden="true" />
+        <span className="section-title">{feature.name}</span>
+        <span className="section-symbol" aria-hidden="true">
+          {feature.symbol}
+        </span>
+      </div>
+      <div className="button-row">
+        <button
+          type="button"
+          className="button button--primary"
+          disabled={!enabled || busy}
+          onClick={() => onAction('convert')}
+        >
+          {busy ? '处理中…' : feature.actionLabel}
+        </button>
+        {feature.secondaryActionLabel ? (
+          <button
+            type="button"
+            className="button button--ghost"
+            disabled={!enabled || busy}
+            onClick={() => onAction('restore')}
+          >
+            {feature.secondaryActionLabel}
+          </button>
+        ) : null}
+      </div>
+      {!enabled ? <p className="helper">开启钢琴简谱后可转换</p> : null}
+      {notice ? (
+        <p className="feedback feedback--notice" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="feedback feedback--error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ControlSheet({
+  site,
   forceJianpu,
   forceBusy,
   forceError,
   convertBusy,
-  convertError,
   convertNotice,
+  convertError,
   onToggleForceJianpu,
   onFlatToSharpAction,
-}: FeatureCardProps) {
-  const [notice, setNotice] = useState('');
-  const isFlatToSharp = feature.id === 'flat-to-sharp';
-
+}: ControlSheetProps) {
   return (
-    <article className="card feature">
-      <div className="feature-header">
-        <span className="feature-glyph" aria-hidden="true">
-          {feature.symbol}
-        </span>
-        <div className="feature-copy">
-          <h3>{feature.name}</h3>
-          <p>{feature.description}</p>
-        </div>
-      </div>
+    <section className="sheet" aria-label={`${site.name} 简谱控制`}>
+      {site.features.map((feature) => {
+        if (feature.control === 'switch') {
+          return (
+            <SwitchRow
+              key={feature.id}
+              feature={feature}
+              enabled={forceJianpu}
+              busy={forceBusy}
+              error={forceError}
+              onToggle={onToggleForceJianpu}
+            />
+          );
+        }
 
-      {feature.control === 'switch' ? (
-        <>
-          <div className="switch-row">
-            <span className={`switch-state${forceJianpu ? ' is-on' : ''}`}>
-              {forceJianpu ? '已开启' : '已关闭'}
-            </span>
-            <button
-              type="button"
-              className={`switch${forceJianpu ? ' is-on' : ''}`}
-              role="switch"
-              aria-checked={forceJianpu}
-              aria-label={`${feature.name}，当前${
-                forceJianpu ? '已开启' : '已关闭'
-              }`}
-              disabled={forceBusy}
-              onClick={() => onToggleForceJianpu(!forceJianpu)}
-            >
-              <span className="switch-thumb" aria-hidden="true" />
-            </button>
-          </div>
+        if (feature.id === 'flat-to-sharp') {
+          return (
+            <TransposeRow
+              key={feature.id}
+              feature={feature}
+              enabled={forceJianpu}
+              busy={convertBusy}
+              notice={convertNotice}
+              error={convertError}
+              onAction={onFlatToSharpAction}
+            />
+          );
+        }
 
-          <p className="feature-hint">切换后会自动刷新当前页面。</p>
-
-          {forceError ? (
-            <p className="feature-error" role="alert">
-              {forceError}
-            </p>
-          ) : null}
-        </>
-      ) : isFlatToSharp ? (
-        <>
-          <div className="action-row">
-            <button
-              type="button"
-              className="primary action-button"
-              disabled={!forceJianpu || convertBusy}
-              onClick={() => onFlatToSharpAction('convert')}
-            >
-              {convertBusy ? '处理中…' : feature.actionLabel}
-            </button>
-
-            {feature.secondaryActionLabel ? (
-              <button
-                type="button"
-                className="secondary action-button"
-                disabled={!forceJianpu || convertBusy}
-                onClick={() => onFlatToSharpAction('restore')}
-              >
-                {feature.secondaryActionLabel}
-              </button>
-            ) : null}
-          </div>
-
-          <p className="feature-hint">
-            {!forceJianpu
-              ? '请先开启“强制钢琴简谱显示”。'
-              : '两个按钮可重复点击，互不影响。'}
-          </p>
-
-          {convertNotice ? (
-            <p className="notice" role="status">
-              {convertNotice}
-            </p>
-          ) : null}
-
-          {convertError ? (
-            <p className="feature-error" role="alert">
-              {convertError}
-            </p>
-          ) : null}
-        </>
-      ) : (
-        <>
-          <button
-            type="button"
-            className="primary"
-            onClick={() =>
-              setNotice(`${feature.name}能力正在开发中，将在后续版本接入。`)
-            }
-          >
-            {feature.actionLabel}
-          </button>
-
-          {notice ? (
-            <p className="notice" role="status">
-              {notice}
-            </p>
-          ) : null}
-        </>
-      )}
-    </article>
+        return null;
+      })}
+    </section>
   );
 }
 
 function App() {
-  const [greeting, setGreeting] = useState('');
+  const [greeting, setGreeting] = useState(DEFAULT_SETTINGS.greeting);
   const [forceJianpu, setForceJianpu] = useState(
     DEFAULT_SETTINGS.puluForceJianpu,
   );
@@ -230,7 +225,6 @@ function App() {
   const [convertNotice, setConvertNotice] = useState('');
   const [detection, setDetection] = useState<Detection>({ status: 'checking' });
   const [activeTabId, setActiveTabId] = useState<number | null>(null);
-  const version = browser.runtime.getManifest().version;
 
   useEffect(() => {
     let active = true;
@@ -246,6 +240,16 @@ function App() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!convertNotice) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setConvertNotice(''), 2600);
+
+    return () => window.clearTimeout(timer);
+  }, [convertNotice]);
 
   const inspectActiveTab = useCallback(async () => {
     setDetection({ status: 'checking' });
@@ -300,6 +304,8 @@ function App() {
       setForceJianpu(enabled);
       setForceBusy(true);
       setForceError('');
+      setConvertError('');
+      setConvertNotice('');
 
       try {
         await saveSettings({ puluForceJianpu: enabled });
@@ -328,7 +334,7 @@ function App() {
   const handleFlatToSharpAction = useCallback(
     async (action: 'convert' | 'restore') => {
       if (!forceJianpu) {
-        setConvertError('请先开启“强制钢琴简谱显示”。');
+        setConvertError('请先开启钢琴简谱。');
         return;
       }
 
@@ -354,9 +360,7 @@ function App() {
           throw new Error('Unsupported page');
         }
 
-        setConvertNotice(
-          action === 'convert' ? '已转换为升半音显示。' : '已恢复降半音显示。',
-        );
+        setConvertNotice(action === 'convert' ? '已转为升号' : '已恢复降号');
       } catch {
         setConvertError('操作失败，请刷新页面后重试。');
       } finally {
@@ -372,11 +376,14 @@ function App() {
   return (
     <div className="app">
       <header className="header">
-        <div className="brand">
+        <div className="identity">
           <img className="logo" src="/icon/128.png" alt="" aria-hidden="true" />
-          <div className="brand-text">
-            <h1>JianKey</h1>
-            <p>{greeting || '正在加载…'}</p>
+          <div className="identity-copy">
+            <h1 className="wordmark">JianKey</h1>
+            <div className={`status status--${status.tone}`} aria-live="polite">
+              <span className="status-dot" aria-hidden="true" />
+              <span className="status-text">{status.text}</span>
+            </div>
           </div>
         </div>
         <button
@@ -387,8 +394,8 @@ function App() {
           aria-label="打开设置"
         >
           <svg
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -403,61 +410,41 @@ function App() {
         </button>
       </header>
 
-      <section className={`card site-card site-card--${status.tone}`}>
-        <div className="site-card-header">
-          <h2>当前网站</h2>
-          <span className={`site-badge site-badge--${status.tone}`}>
-            {status.badge}
-          </span>
-        </div>
-        <div className="site-summary">
-          <span className="site-dot" aria-hidden="true" />
-          <div className="site-body" aria-live="polite">
-            <span className="site-title">{status.title}</span>
-            <span className="site-detail" title={status.detail}>
-              {status.detail}
-            </span>
-          </div>
-          {detection.status === 'error' ? (
-            <button
-              type="button"
-              className="site-retry"
-              onClick={() => void inspectActiveTab()}
-            >
-              重新检测
-            </button>
-          ) : null}
-        </div>
-      </section>
-
       {site ? (
-        <section className="features">
-          <h2 className="section-title">可用功能</h2>
-          {site.features.map((feature) => (
-            <FeatureCard
-              key={feature.id}
-              feature={feature}
-              forceJianpu={forceJianpu}
-              forceBusy={forceBusy}
-              forceError={feature.control === 'switch' ? forceError : ''}
-              convertBusy={convertBusy}
-              convertError={feature.id === 'flat-to-sharp' ? convertError : ''}
-              convertNotice={
-                feature.id === 'flat-to-sharp' ? convertNotice : ''
-              }
-              onToggleForceJianpu={handleToggleForceJianpu}
-              onFlatToSharpAction={handleFlatToSharpAction}
-            />
-          ))}
+        <ControlSheet
+          site={site}
+          forceJianpu={forceJianpu}
+          forceBusy={forceBusy}
+          forceError={forceError}
+          convertBusy={convertBusy}
+          convertNotice={convertNotice}
+          convertError={convertError}
+          onToggleForceJianpu={handleToggleForceJianpu}
+          onFlatToSharpAction={handleFlatToSharpAction}
+        />
+      ) : null}
+
+      {detection.status === 'unsupported' ? (
+        <section className="empty">
+          <p>在 PULU 曲谱的曲谱页打开后，即可控制钢琴简谱显示。</p>
+          <p className="empty-meta">pulu.kugou.com</p>
         </section>
       ) : null}
 
-      <footer className="footer">
-        <span>v{version}</span>
-        <button type="button" className="link" onClick={openOptions}>
-          打开设置
-        </button>
-      </footer>
+      {detection.status === 'error' ? (
+        <section className="empty">
+          <p>浏览器内置页面不支持检测，刷新页面后再试。</p>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => void inspectActiveTab()}
+          >
+            重新检测
+          </button>
+        </section>
+      ) : null}
+
+      {greeting ? <footer className="footer">{greeting}</footer> : null}
     </div>
   );
 }

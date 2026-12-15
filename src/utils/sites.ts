@@ -72,22 +72,22 @@ export const SUPPORTED_SITES: readonly SupportedSite[] = [
     matches: isPuluSheetUrl,
     features: [
       {
+        // 修正 PULU 网页端把钢琴 AI 独奏谱渲染成五线谱的问题。
         id: 'force-jianpu',
-        name: '强制钢琴简谱显示',
-        description:
-          '修正 PULU 网页端把钢琴 AI独奏谱渲染成五线谱的问题，无论从钢琴还是简谱入口打开都强制显示为固定调简谱。',
+        name: '钢琴简谱',
+        description: '强制固定调显示',
         symbol: '1=C',
         control: 'switch',
       },
       {
+        // 将降半音（♭）及和弦根音改写为等音升半音（♯）。
         id: 'flat-to-sharp',
-        name: '降半音转升半音',
-        description:
-          '将固定调简谱中的降半音（♭）及和弦根音改写为等音升半音（♯）表示。',
+        name: '变音记号',
+        description: '降半音 → 升半音',
         symbol: '♭ → ♯',
         control: 'action',
-        actionLabel: '转换为升半音',
-        secondaryActionLabel: '恢复降半音显示',
+        actionLabel: '转为升号',
+        secondaryActionLabel: '恢复降号',
       },
     ],
   },

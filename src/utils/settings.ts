@@ -7,7 +7,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  greeting: '你好，JianKey',
+  greeting: '愿每个音符都清晰。',
   puluForceJianpu: true,
 };
 

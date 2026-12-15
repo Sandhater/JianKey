@@ -50,13 +50,19 @@ function App() {
       <header className="page-header">
         <img className="logo" src="/icon/128.png" alt="" aria-hidden="true" />
         <div>
-          <h1>JianKey 设置</h1>
-          <p>配置扩展在弹窗中展示的问候语。</p>
+          <h1>
+            <span className="brand-word">JianKey</span> 设置
+          </h1>
+          <p>让曲谱按你的习惯显示。</p>
         </div>
       </header>
 
       <form className="card" onSubmit={handleSubmit}>
-        <label htmlFor="greeting">弹窗问候语</label>
+        <div className="field-head">
+          <span className="field-mark" aria-hidden="true" />
+          <label htmlFor="greeting">弹窗问候语</label>
+          <span className="field-hint">显示在弹窗底部</span>
+        </div>
         <input
           id="greeting"
           value={greeting}
@@ -68,25 +74,15 @@ function App() {
           <button type="submit" className="primary" disabled={saving}>
             {saving ? '保存中…' : '保存'}
           </button>
-          {saved ? <span className="saved">已保存</span> : null}
+          {saved ? (
+            <span className="saved" role="status">
+              已保存
+            </span>
+          ) : null}
         </div>
       </form>
 
-      <section className="card tips">
-        <h2>开发提示</h2>
-        <ul>
-          <li>修改代码后，扩展会自动热更新。</li>
-          <li>
-            在 <code>chrome://extensions</code> 中可以重新加载扩展或查看错误。
-          </li>
-          <li>
-            生产构建产物位于 <code>.output/chrome-mv3</code>
-            ，可直接加载为解压扩展。
-          </li>
-        </ul>
-      </section>
-
-      <footer className="footer">JianKey v{version}</footer>
+      <footer className="footer">JianKey v{version} · 支持 PULU 曲谱</footer>
     </main>
   );
 }

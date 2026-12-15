@@ -1,41 +1,58 @@
 :root {
   color-scheme: light dark;
-  --bg: #f4f5fb;
-  --surface: #fff;
-  --surface-strong: #f8f8fd;
-  --text: #1e1b2e;
-  --muted: #6b6880;
-  --border: #e4e3ef;
-  --accent: #5b5bd6;
-  --accent-strong: #4a4ac4;
-  --accent-soft: #ecebff;
-  --danger: #c2414b;
-  --success: #0f9d76;
-  --success-soft: #e7f7f1;
-  --shadow: 0 18px 40px -24px rgb(30 27 46 / 45%);
-  --radius: 14px;
+  --bg: #f3eee2;
+  --surface: #fffdf7;
+  --surface-strong: #f8f3e7;
+  --text: #1e2638;
+  --muted: #6e6759;
+  --faint: #746c5c;
+  --border: #e1d9c7;
+  --border-strong: #cfc4ac;
+  --accent: #d94822;
+  --accent-strong: #b53a1a;
+  --accent-soft: #f9e7de;
+  --danger: #b3261e;
+  --ink: #1e2638;
+  --paper: #f7f1e3;
+  --chip-bg: #1e2638;
+  --chip-text: #f7f1e3;
+  --chip-ring: rgb(247 241 227 / 8%);
+  --shadow: 0 1px 2px rgb(30 38 56 / 4%), 0 14px 36px -28px rgb(30 38 56 / 35%);
+  --button-bg: #1e2638;
+  --button-text: #f7f1e3;
+  --button-bg-hover: #2b3448;
+  --radius: 12px;
   --font-sans:
     "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei",
     sans-serif;
+  --font-display: Rockwell, "Roboto Slab", Georgia, "Times New Roman", serif;
   --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
   font-family: var(--font-sans);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14121f;
-    --surface: #1d1a2b;
-    --surface-strong: #242135;
-    --text: #ecebf5;
-    --muted: #a4a0b8;
-    --border: #312d45;
-    --accent: #8b8bf5;
-    --accent-strong: #a5a5ff;
-    --accent-soft: #2b2845;
-    --danger: #ff8a93;
-    --success: #4ade9f;
-    --success-soft: #17352b;
-    --shadow: 0 18px 40px -24px rgb(0 0 0 / 70%);
+    --bg: #12151d;
+    --surface: #1b202b;
+    --surface-strong: #222835;
+    --text: #f2ecdd;
+    --muted: #a59d8d;
+    --faint: #938b7b;
+    --border: #303847;
+    --border-strong: #414b5d;
+    --accent: #ff7a52;
+    --accent-strong: #ff9a78;
+    --accent-soft: #34201a;
+    --danger: #ff8a75;
+    --ink: #1e2638;
+    --paper: #f7f1e3;
+    --chip-bg: #2a3242;
+    --chip-text: #f2ecdd;
+    --chip-ring: rgb(247 241 227 / 12%);
+    --shadow: 0 1px 0 rgb(255 255 255 / 3%);
+    --button-bg: #f2ecdd;
+    --button-text: #1e2638;
+    --button-bg-hover: #fffaf0;
   }
 }
 
@@ -43,17 +60,28 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-size: 14px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
-button {
+button,
+input {
   font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
 }
 
 code {
