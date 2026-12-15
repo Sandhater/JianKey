@@ -1,6 +1,8 @@
 import {
   APPLY_PULU_FLAT_TO_SHARP,
   type ApplyPuluFlatToSharpMessage,
+  DOWNLOAD_PULU_MUSICXML,
+  type DownloadPuluMusicXmlResponse,
   GET_PAGE_INFO,
   type PageInfo,
   SET_PULU_FORCE_JIANPU,
@@ -8,6 +10,8 @@ import {
   type SetPuluSettingResponse,
 } from '@/utils/messages';
 import {
+  PULU_DOWNLOAD_MUSICXML_REQUEST,
+  PULU_DOWNLOAD_MUSICXML_RESULT,
   PULU_FLAT_TO_SHARP_PAGE_EVENT,
   PULU_FORCE_JIANPU_FLAG_KEY,
   type PuluFlatToSharpAction,
@@ -43,6 +47,58 @@ function setLocalFlag(key: string, enabled: boolean): boolean {
   } catch {
     return false;
   }
+}
+
+function requestPuluMusicXmlDownload(): Promise<DownloadPuluMusicXmlResponse> {
+  const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  return new Promise((resolve) => {
+    let timer = 0;
+
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== location.origin) {
+        return;
+      }
+
+      const data = event.data as {
+        type?: string;
+        requestId?: string;
+        ok?: boolean;
+        filename?: string;
+        error?: string;
+      };
+
+      if (
+        data?.type !== PULU_DOWNLOAD_MUSICXML_RESULT ||
+        data.requestId !== requestId
+      ) {
+        return;
+      }
+
+      cleanup();
+      resolve({
+        ok: Boolean(data.ok),
+        filename: data.filename,
+        error: data.error,
+      });
+    };
+
+    window.addEventListener('message', onMessage);
+    window.postMessage(
+      { type: PULU_DOWNLOAD_MUSICXML_REQUEST, requestId },
+      location.origin,
+    );
+
+    timer = window.setTimeout(() => {
+      cleanup();
+      resolve({ ok: false, error: '下载请求超时，请刷新页面后重试。' });
+    }, 10000);
+  });
 }
 
 export default defineContentScript({
@@ -101,6 +157,22 @@ export default defineContentScript({
         );
 
         sendResponse({ ok: true } satisfies SetPuluSettingResponse);
+        return;
+      }
+
+      if (message?.type === DOWNLOAD_PULU_MUSICXML) {
+        if (!isPuluOrigin(location.href)) {
+          sendResponse({
+            ok: false,
+            error: '当前页面不是 PULU 页面。',
+          } satisfies DownloadPuluMusicXmlResponse);
+          return;
+        }
+
+        void requestPuluMusicXmlDownload().then((response) => {
+          sendResponse(response satisfies DownloadPuluMusicXmlResponse);
+        });
+        return true;
       }
     });
   },

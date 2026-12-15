@@ -5,15 +5,26 @@
 export const PULU_FORCE_JIANPU_FLAG_KEY = 'jiankey:pulu-force-jianpu';
 export const PULU_FLAT_TO_SHARP_PAGE_EVENT =
   'jiankey:pulu-flat-to-sharp-action';
+export const PULU_DOWNLOAD_MUSICXML_REQUEST =
+  'jiankey:pulu-download-musicxml-request';
+export const PULU_DOWNLOAD_MUSICXML_RESULT =
+  'jiankey:pulu-download-musicxml-result';
 
 export type PuluFlatToSharpAction = 'convert' | 'restore';
 
 export type PuluDetailInfoPayload = {
   data?: {
+    song_name?: string;
+    singer_name?: string;
     opern_info?: {
+      opern_id?: string;
       open_type?: number;
       instruments?: number;
+      opern_name?: string;
       opern_type_name?: string;
+      original_tune?: string;
+      opern_level?: number;
+      opern_level_file?: Record<string, string>;
       opern_draw_type_name?: string;
     };
   };

@@ -4,6 +4,9 @@ import { browser } from 'wxt/browser';
 import {
   APPLY_PULU_FLAT_TO_SHARP,
   type ApplyPuluFlatToSharpMessage,
+  DOWNLOAD_PULU_MUSICXML,
+  type DownloadPuluMusicXmlMessage,
+  type DownloadPuluMusicXmlResponse,
   GET_PAGE_INFO,
   type GetPageInfoMessage,
   type PageInfo,
@@ -59,8 +62,12 @@ interface ControlSheetProps {
   convertBusy: boolean;
   convertNotice: string;
   convertError: string;
+  downloadBusy: boolean;
+  downloadNotice: string;
+  downloadError: string;
   onToggleForceJianpu: (enabled: boolean) => void;
   onFlatToSharpAction: (action: 'convert' | 'restore') => void;
+  onDownloadMusicXml: () => void;
 }
 
 function toStatusView(detection: Detection): StatusView {
@@ -174,8 +181,12 @@ function ControlSheet({
   convertBusy,
   convertNotice,
   convertError,
+  downloadBusy,
+  downloadNotice,
+  downloadError,
   onToggleForceJianpu,
   onFlatToSharpAction,
+  onDownloadMusicXml,
 }: ControlSheetProps) {
   return (
     <section className="sheet" aria-label={`${site.name} 简谱控制`}>
@@ -207,6 +218,40 @@ function ControlSheet({
           );
         }
 
+        if (feature.id === 'download-musicxml') {
+          return (
+            <div className="sheet-section" key={feature.id}>
+              <div className="section-head">
+                <span className="section-rule" aria-hidden="true" />
+                <span className="section-title">{feature.name}</span>
+                <span className="section-symbol" aria-hidden="true">
+                  {feature.symbol}
+                </span>
+              </div>
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="button button--primary"
+                  disabled={downloadBusy}
+                  onClick={onDownloadMusicXml}
+                >
+                  {downloadBusy ? '准备下载…' : feature.actionLabel}
+                </button>
+              </div>
+              {downloadNotice ? (
+                <p className="feedback feedback--notice" role="status">
+                  {downloadNotice}
+                </p>
+              ) : null}
+              {downloadError ? (
+                <p className="feedback feedback--error" role="alert">
+                  {downloadError}
+                </p>
+              ) : null}
+            </div>
+          );
+        }
+
         return null;
       })}
     </section>
@@ -223,6 +268,9 @@ function App() {
   const [convertBusy, setConvertBusy] = useState(false);
   const [convertError, setConvertError] = useState('');
   const [convertNotice, setConvertNotice] = useState('');
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  const [downloadNotice, setDownloadNotice] = useState('');
   const [detection, setDetection] = useState<Detection>({ status: 'checking' });
   const [activeTabId, setActiveTabId] = useState<number | null>(null);
 
@@ -251,11 +299,23 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [convertNotice]);
 
+  useEffect(() => {
+    if (!downloadNotice) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setDownloadNotice(''), 4000);
+
+    return () => window.clearTimeout(timer);
+  }, [downloadNotice]);
+
   const inspectActiveTab = useCallback(async () => {
     setDetection({ status: 'checking' });
     setForceError('');
     setConvertError('');
     setConvertNotice('');
+    setDownloadError('');
+    setDownloadNotice('');
 
     try {
       const [tab] = await browser.tabs.query({
@@ -373,6 +433,41 @@ function App() {
   const status = toStatusView(detection);
   const site = detection.status === 'ready' ? detection.site : null;
 
+  const handleDownloadMusicXml = useCallback(async () => {
+    if (!activeTabId) {
+      setDownloadError('未找到当前标签页，请刷新后重试。');
+      return;
+    }
+
+    setDownloadBusy(true);
+    setDownloadError('');
+    setDownloadNotice('');
+
+    try {
+      const response = await browser.tabs.sendMessage<
+        DownloadPuluMusicXmlMessage,
+        DownloadPuluMusicXmlResponse
+      >(activeTabId, { type: DOWNLOAD_PULU_MUSICXML });
+
+      if (!response?.ok) {
+        setDownloadError(
+          response?.error || '下载失败，请确认当前曲谱已加载完成。',
+        );
+        return;
+      }
+
+      setDownloadNotice(
+        response.filename
+          ? `已开始下载：${response.filename}`
+          : '已开始下载 MusicXML。',
+      );
+    } catch {
+      setDownloadError('下载失败，请刷新页面后重试。');
+    } finally {
+      setDownloadBusy(false);
+    }
+  }, [activeTabId]);
+
   return (
     <div className="app">
       <header className="header">
@@ -419,8 +514,12 @@ function App() {
           convertBusy={convertBusy}
           convertNotice={convertNotice}
           convertError={convertError}
+          downloadBusy={downloadBusy}
+          downloadNotice={downloadNotice}
+          downloadError={downloadError}
           onToggleForceJianpu={handleToggleForceJianpu}
           onFlatToSharpAction={handleFlatToSharpAction}
+          onDownloadMusicXml={handleDownloadMusicXml}
         />
       ) : null}
 

@@ -89,6 +89,15 @@ export const SUPPORTED_SITES: readonly SupportedSite[] = [
         actionLabel: '转为升号',
         secondaryActionLabel: '恢复降号',
       },
+      {
+        // 下载当前页面加载的原始 MusicXML。
+        id: 'download-musicxml',
+        name: 'MusicXML',
+        description: '下载当前曲谱',
+        symbol: 'XML',
+        control: 'action',
+        actionLabel: '下载 MusicXML',
+      },
     ],
   },
 ];
