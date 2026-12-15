@@ -52,21 +52,30 @@ pnpm dev
 
 ```text
 src/
-├── entrypoints/
-│   ├── background.ts      # Service worker
-│   ├── content.ts         # 内容脚本（页面信息、PULU 开关标记同步）
-│   ├── pulu-force.content.ts # MAIN world：修正 PULU 钢琴简谱渲染
-│   ├── popup/             # 工具栏弹窗（React）
-│   └── options/           # 设置页（React）
+├── entrypoints/               # WXT 入口（仅做薄包装）
+│   ├── background.ts          # Service worker
+│   ├── content.ts             # 全局页面信息
+│   ├── pulu.content.ts        # PULU 隔离世界桥接入口
+│   ├── pulu-page.content.ts   # PULU MAIN world 页面脚本入口
+│   ├── popup/                 # 工具栏弹窗（React）
+│   └── options/               # 设置页（React）
+├── pulu/                      # PULU 站点专用逻辑
+│   ├── site.ts                # 站点信息、URL 判断、常量、功能清单
+│   ├── messages.ts            # PULU 专用消息与页面事件
+│   ├── bridge.ts              # 隔离世界：设置同步、消息转发
+│   ├── page.ts                # MAIN world：安装页面功能
+│   └── features/              # 具体功能，后续新功能在此追加
+│       ├── force-jianpu.ts    # 详情接口修正 → 固定调简谱
+│       ├── accidentals.ts     # 降号 → 升号 / 恢复降号
+│       └── download.ts        # 下载当前 MusicXML
 ├── public/
-│   └── icon/              # 扩展图标
+│   └── icon/                  # 扩展图标
 ├── styles/
-│   └── global.css         # 全局样式与主题变量
+│   └── global.css             # 全局样式与主题变量
 └── utils/
-    ├── messages.ts        # 消息类型定义
-    ├── pulu-force.ts      # PULU 详情响应改写逻辑
-    ├── sites.ts           # 支持网站与功能注册表
-    └── settings.ts        # 存储读写（设置）
+    ├── messages.ts            # 全局消息类型定义
+    ├── sites.ts               # 支持网站与功能注册表
+    └── settings.ts            # 存储读写（设置）
 ```
 
 `@` 别名指向 `src/`，例如 `import { getSettings } from '@/utils/settings'`。

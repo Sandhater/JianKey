@@ -7,12 +7,14 @@ import {
   DOWNLOAD_PULU_MUSICXML,
   type DownloadPuluMusicXmlMessage,
   type DownloadPuluMusicXmlResponse,
-  GET_PAGE_INFO,
-  type GetPageInfoMessage,
-  type PageInfo,
   SET_PULU_FORCE_JIANPU,
   type SetPuluForceJianpuMessage,
   type SetPuluSettingResponse,
+} from '@/pulu/messages';
+import {
+  GET_PAGE_INFO,
+  type GetPageInfoMessage,
+  type PageInfo,
 } from '@/utils/messages';
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '@/utils/settings';
 import {
