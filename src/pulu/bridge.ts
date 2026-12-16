@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { getSettings } from '@/utils/settings';
+import { getSettings, isFeatureEnabled, isSiteEnabled } from '@/utils/settings';
 import {
   APPLY_PULU_FLAT_TO_SHARP,
   type ApplyPuluFlatToSharpMessage,
@@ -16,26 +16,45 @@ import {
   type SetPuluForceJianpuMessage,
   type SetPuluSettingResponse,
 } from './messages';
-import { isPuluOrigin, PULU_FORCE_JIANPU_FLAG_KEY } from './site';
+import {
+  isPuluOrigin,
+  PULU_FEATURE_DOWNLOAD_MUSICXML_ID,
+  PULU_FEATURE_FLAT_TO_SHARP_ID,
+  PULU_FEATURE_FORCE_JIANPU_ID,
+  PULU_FORCE_JIANPU_FLAG_KEY,
+  PULU_SITE,
+} from './site';
+
+/** 结合网站启用状态与功能开关，判断某个功能当前是否可用。 */
+async function isFeatureActive(featureId: string): Promise<boolean> {
+  try {
+    const settings = await getSettings();
+
+    return (
+      isSiteEnabled(settings, PULU_SITE.id) &&
+      isFeatureEnabled(settings, PULU_SITE.id, featureId)
+    );
+  } catch {
+    // 设置读取失败时保持默认可用，不影响页面本身。
+    return true;
+  }
+}
 
 function syncPuluFlags() {
   if (!isPuluOrigin(location.href)) {
     return;
   }
 
-  void getSettings()
-    .then((settings) => {
+  void isFeatureActive(PULU_FEATURE_FORCE_JIANPU_ID)
+    .then((active) => {
       try {
-        localStorage.setItem(
-          PULU_FORCE_JIANPU_FLAG_KEY,
-          settings.puluForceJianpu ? '1' : '0',
-        );
+        localStorage.setItem(PULU_FORCE_JIANPU_FLAG_KEY, active ? '1' : '0');
       } catch {
         // localStorage 不可用时忽略，MAIN world 脚本会按默认值处理。
       }
     })
     .catch(() => {
-      // 读取设置失败时忽略，不影响页面本身。
+      // 设置读取失败时忽略，不影响页面本身。
     });
 }
 
@@ -107,19 +126,26 @@ export function installPuluBridge() {
         return;
       }
 
-      const { enabled, reload = true } = message as SetPuluForceJianpuMessage;
+      void isFeatureActive(PULU_FEATURE_FORCE_JIANPU_ID).then((active) => {
+        if (!active) {
+          sendResponse({ ok: false } satisfies SetPuluSettingResponse);
+          return;
+        }
 
-      if (!setLocalFlag(PULU_FORCE_JIANPU_FLAG_KEY, enabled)) {
-        sendResponse({ ok: false } satisfies SetPuluSettingResponse);
-        return;
-      }
+        const { enabled, reload = true } = message as SetPuluForceJianpuMessage;
 
-      sendResponse({ ok: true } satisfies SetPuluSettingResponse);
+        if (!setLocalFlag(PULU_FORCE_JIANPU_FLAG_KEY, enabled)) {
+          sendResponse({ ok: false } satisfies SetPuluSettingResponse);
+          return;
+        }
 
-      if (reload) {
-        window.setTimeout(() => location.reload(), 50);
-      }
-      return;
+        sendResponse({ ok: true } satisfies SetPuluSettingResponse);
+
+        if (reload) {
+          window.setTimeout(() => location.reload(), 50);
+        }
+      });
+      return true;
     }
 
     if (message?.type === APPLY_PULU_FLAT_TO_SHARP) {
@@ -128,20 +154,27 @@ export function installPuluBridge() {
         return;
       }
 
-      const { action } = message as ApplyPuluFlatToSharpMessage;
-      const normalized: PuluFlatToSharpAction =
-        action === 'restore' ? 'restore' : 'convert';
+      void isFeatureActive(PULU_FEATURE_FLAT_TO_SHARP_ID).then((active) => {
+        if (!active) {
+          sendResponse({ ok: false } satisfies SetPuluSettingResponse);
+          return;
+        }
 
-      window.postMessage(
-        {
-          type: PULU_FLAT_TO_SHARP_PAGE_EVENT,
-          action: normalized,
-        } satisfies PuluFlatToSharpPageMessage,
-        location.origin,
-      );
+        const { action } = message as ApplyPuluFlatToSharpMessage;
+        const normalized: PuluFlatToSharpAction =
+          action === 'restore' ? 'restore' : 'convert';
 
-      sendResponse({ ok: true } satisfies SetPuluSettingResponse);
-      return;
+        window.postMessage(
+          {
+            type: PULU_FLAT_TO_SHARP_PAGE_EVENT,
+            action: normalized,
+          } satisfies PuluFlatToSharpPageMessage,
+          location.origin,
+        );
+
+        sendResponse({ ok: true } satisfies SetPuluSettingResponse);
+      });
+      return true;
     }
 
     if (message?.type === DOWNLOAD_PULU_MUSICXML) {
@@ -153,9 +186,17 @@ export function installPuluBridge() {
         return;
       }
 
-      void requestPuluMusicXmlDownload().then((response) => {
-        sendResponse(response);
-      });
+      void isFeatureActive(PULU_FEATURE_DOWNLOAD_MUSICXML_ID)
+        .then((active) => {
+          if (!active) {
+            return { ok: false } satisfies DownloadPuluMusicXmlResponse;
+          }
+
+          return requestPuluMusicXmlDownload();
+        })
+        .then((response) => {
+          sendResponse(response);
+        });
       return true;
     }
   });

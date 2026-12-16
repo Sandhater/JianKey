@@ -52,10 +52,14 @@ export function isPuluDetailInfoUrl(rawUrl: string | URL): boolean {
   }
 }
 
+export const PULU_FEATURE_FORCE_JIANPU_ID = 'force-jianpu';
+export const PULU_FEATURE_FLAT_TO_SHARP_ID = 'flat-to-sharp';
+export const PULU_FEATURE_DOWNLOAD_MUSICXML_ID = 'download-musicxml';
+
 export const PULU_FEATURES: readonly SiteFeature[] = [
   {
     // 修正 PULU 网页端把钢琴 AI 独奏谱渲染成五线谱的问题。
-    id: 'force-jianpu',
+    id: PULU_FEATURE_FORCE_JIANPU_ID,
     name: '钢琴简谱',
     description: '强制固定调显示',
     symbol: '1=C',
@@ -63,7 +67,7 @@ export const PULU_FEATURES: readonly SiteFeature[] = [
   },
   {
     // 将降半音（♭）及和弦根音改写为等音升半音（♯）。
-    id: 'flat-to-sharp',
+    id: PULU_FEATURE_FLAT_TO_SHARP_ID,
     name: '变音记号',
     description: '降半音 → 升半音',
     symbol: '♭ → ♯',
@@ -73,7 +77,7 @@ export const PULU_FEATURES: readonly SiteFeature[] = [
   },
   {
     // 下载当前页面加载的原始 MusicXML。
-    id: 'download-musicxml',
+    id: PULU_FEATURE_DOWNLOAD_MUSICXML_ID,
     name: 'MusicXML',
     description: '下载当前曲谱',
     symbol: 'XML',

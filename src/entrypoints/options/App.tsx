@@ -1,22 +1,93 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 
-import { DEFAULT_SETTINGS, getSettings, saveSettings } from '@/utils/settings';
+import {
+  DEFAULT_SETTINGS,
+  getSettings,
+  type Settings,
+  setFeatureEnabled,
+  setSiteEnabled,
+} from '@/utils/settings';
+import { SUPPORTED_SITES, type SupportedSite } from '@/utils/sites';
 
 import './App.css';
 
+interface SiteRowProps {
+  site: SupportedSite;
+  enabled: boolean;
+  features: Record<string, boolean>;
+  onSiteToggle: (enabled: boolean) => void;
+  onFeatureToggle: (featureId: string, enabled: boolean) => void;
+}
+
+function SiteRow({
+  site,
+  enabled,
+  features,
+  onSiteToggle,
+  onFeatureToggle,
+}: SiteRowProps) {
+  return (
+    <div className="site">
+      <div className="site-row">
+        <div className="site-copy">
+          <h3>{site.name}</h3>
+          <p>启用后，插件会在此网站生效。</p>
+        </div>
+        <button
+          type="button"
+          className={`switch${enabled ? ' is-on' : ''}`}
+          role="switch"
+          aria-checked={enabled}
+          aria-label={`在${site.name}启用插件，当前${enabled ? '已开启' : '已关闭'}`}
+          onClick={() => onSiteToggle(!enabled)}
+        >
+          <span className="switch-thumb" aria-hidden="true" />
+        </button>
+      </div>
+      <ul className="features">
+        {site.features.map((feature) => {
+          const featureEnabled = features[feature.id] ?? true;
+
+          return (
+            <li className="feature-row" key={feature.id}>
+              <span className="key-chip" aria-hidden="true">
+                {feature.symbol}
+              </span>
+              <div className="feature-copy">
+                <h4>{feature.name}</h4>
+                <p>{feature.description}</p>
+              </div>
+              <button
+                type="button"
+                className={`switch switch--sm${featureEnabled ? ' is-on' : ''}`}
+                role="switch"
+                aria-checked={featureEnabled}
+                aria-label={`${site.name}的${feature.name}功能，当前${featureEnabled ? '已开启' : '已关闭'}`}
+                disabled={!enabled}
+                onClick={() => onFeatureToggle(feature.id, !featureEnabled)}
+              >
+                <span className="switch-thumb" aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function App() {
-  const [greeting, setGreeting] = useState(DEFAULT_SETTINGS.greeting);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
   const version = browser.runtime.getManifest().version;
 
   useEffect(() => {
     let active = true;
 
-    void getSettings().then((settings) => {
+    void getSettings().then((loaded) => {
       if (active) {
-        setGreeting(settings.greeting);
+        setSettings(loaded);
       }
     });
 
@@ -35,13 +106,17 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [saved]);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSaving(true);
-    await saveSettings({
-      greeting: greeting.trim() || DEFAULT_SETTINGS.greeting,
-    });
-    setSaving(false);
+  const handleSiteToggle = async (site: SupportedSite, enabled: boolean) => {
+    setSettings(await setSiteEnabled(site.id, enabled));
+    setSaved(true);
+  };
+
+  const handleFeatureToggle = async (
+    site: SupportedSite,
+    featureId: string,
+    enabled: boolean,
+  ) => {
+    setSettings(await setFeatureEnabled(site.id, featureId, enabled));
     setSaved(true);
   };
 
@@ -53,34 +128,40 @@ function App() {
           <h1>
             <span className="brand-word">JianKey</span> 设置
           </h1>
-          <p>让曲谱按你的习惯显示。</p>
         </div>
       </header>
 
-      <form className="card" onSubmit={handleSubmit}>
-        <div className="field-head">
+      <section className="card" aria-label="功能控制">
+        <div className="card-head">
           <span className="field-mark" aria-hidden="true" />
-          <label htmlFor="greeting">弹窗问候语</label>
-          <span className="field-hint">显示在弹窗底部</span>
-        </div>
-        <input
-          id="greeting"
-          value={greeting}
-          maxLength={40}
-          placeholder={DEFAULT_SETTINGS.greeting}
-          onChange={(event) => setGreeting(event.target.value)}
-        />
-        <div className="actions">
-          <button type="submit" className="primary" disabled={saving}>
-            {saving ? '保存中…' : '保存'}
-          </button>
+          <h2>功能控制</h2>
           {saved ? (
             <span className="saved" role="status">
               已保存
             </span>
           ) : null}
         </div>
-      </form>
+
+        {SUPPORTED_SITES.map((site) => {
+          const siteSettings = settings.sites[site.id] ?? {
+            enabled: true,
+            features: {},
+          };
+
+          return (
+            <SiteRow
+              key={site.id}
+              site={site}
+              enabled={siteSettings.enabled}
+              features={siteSettings.features}
+              onSiteToggle={(enabled) => void handleSiteToggle(site, enabled)}
+              onFeatureToggle={(featureId, enabled) =>
+                void handleFeatureToggle(site, featureId, enabled)
+              }
+            />
+          );
+        })}
+      </section>
 
       <footer className="footer">JianKey v{version} · 支持 PULU 曲谱</footer>
     </main>

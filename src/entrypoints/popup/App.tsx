@@ -11,12 +11,18 @@ import {
   type SetPuluForceJianpuMessage,
   type SetPuluSettingResponse,
 } from '@/pulu/messages';
+import { PULU_FEATURE_FORCE_JIANPU_ID, PULU_SITE } from '@/pulu/site';
 import {
   GET_PAGE_INFO,
   type GetPageInfoMessage,
   type PageInfo,
 } from '@/utils/messages';
-import { DEFAULT_SETTINGS, getSettings, saveSettings } from '@/utils/settings';
+import {
+  getSettings,
+  isFeatureEnabled,
+  isSiteEnabled,
+  setFeatureEnabled,
+} from '@/utils/settings';
 import {
   getSupportedSite,
   type SiteFeature,
@@ -57,7 +63,7 @@ interface TransposeRowProps {
 }
 
 interface ControlSheetProps {
-  site: SupportedSite;
+  features: readonly SiteFeature[];
   forceJianpu: boolean;
   forceBusy: boolean;
   forceError: string;
@@ -176,7 +182,7 @@ function TransposeRow({
 }
 
 function ControlSheet({
-  site,
+  features,
   forceJianpu,
   forceBusy,
   forceError,
@@ -191,8 +197,8 @@ function ControlSheet({
   onDownloadMusicXml,
 }: ControlSheetProps) {
   return (
-    <section className="sheet" aria-label={`${site.name} 简谱控制`}>
-      {site.features.map((feature) => {
+    <section className="sheet" aria-label="简谱控制">
+      {features.map((feature) => {
         if (feature.control === 'switch') {
           return (
             <SwitchRow
@@ -261,10 +267,7 @@ function ControlSheet({
 }
 
 function App() {
-  const [greeting, setGreeting] = useState(DEFAULT_SETTINGS.greeting);
-  const [forceJianpu, setForceJianpu] = useState(
-    DEFAULT_SETTINGS.puluForceJianpu,
-  );
+  const [forceJianpu, setForceJianpu] = useState(true);
   const [forceBusy, setForceBusy] = useState(false);
   const [forceError, setForceError] = useState('');
   const [convertBusy, setConvertBusy] = useState(false);
@@ -275,14 +278,23 @@ function App() {
   const [downloadNotice, setDownloadNotice] = useState('');
   const [detection, setDetection] = useState<Detection>({ status: 'checking' });
   const [activeTabId, setActiveTabId] = useState<number | null>(null);
+  const [siteEnabled, setSiteEnabled] = useState(true);
+  const [availableFeatures, setAvailableFeatures] = useState<
+    readonly SiteFeature[]
+  >(PULU_SITE.features);
 
   useEffect(() => {
     let active = true;
 
     void getSettings().then((settings) => {
       if (active) {
-        setGreeting(settings.greeting);
-        setForceJianpu(settings.puluForceJianpu);
+        setForceJianpu(
+          isFeatureEnabled(
+            settings,
+            PULU_SITE.id,
+            PULU_FEATURE_FORCE_JIANPU_ID,
+          ),
+        );
       }
     });
 
@@ -331,11 +343,25 @@ function App() {
 
       setActiveTabId(tab.id);
 
-      const page = await browser.tabs.sendMessage<GetPageInfoMessage, PageInfo>(
-        tab.id,
-        { type: GET_PAGE_INFO },
-      );
+      const [page, settings] = await Promise.all([
+        browser.tabs.sendMessage<GetPageInfoMessage, PageInfo>(tab.id, {
+          type: GET_PAGE_INFO,
+        }),
+        getSettings(),
+      ]);
       const site = getSupportedSite(page.siteId);
+
+      if (site) {
+        setSiteEnabled(isSiteEnabled(settings, site.id));
+        setAvailableFeatures(
+          site.features.filter((feature) =>
+            isFeatureEnabled(settings, site.id, feature.id),
+          ),
+        );
+      } else {
+        setSiteEnabled(true);
+        setAvailableFeatures([]);
+      }
 
       setDetection(
         site
@@ -344,6 +370,8 @@ function App() {
       );
     } catch {
       setActiveTabId(null);
+      setSiteEnabled(true);
+      setAvailableFeatures([]);
       setDetection({ status: 'error' });
     }
   }, []);
@@ -370,7 +398,11 @@ function App() {
       setConvertNotice('');
 
       try {
-        await saveSettings({ puluForceJianpu: enabled });
+        await setFeatureEnabled(
+          PULU_SITE.id,
+          PULU_FEATURE_FORCE_JIANPU_ID,
+          enabled,
+        );
         const response = await browser.tabs.sendMessage<
           SetPuluForceJianpuMessage,
           SetPuluSettingResponse
@@ -384,7 +416,11 @@ function App() {
         }
       } catch {
         setForceJianpu(!enabled);
-        await saveSettings({ puluForceJianpu: !enabled }).catch(() => {});
+        await setFeatureEnabled(
+          PULU_SITE.id,
+          PULU_FEATURE_FORCE_JIANPU_ID,
+          !enabled,
+        ).catch(() => {});
         setForceError('切换失败，请刷新页面后重试。');
       } finally {
         setForceBusy(false);
@@ -470,6 +506,8 @@ function App() {
     }
   }, [activeTabId]);
 
+  const showSiteDisabled = Boolean(site) && !siteEnabled;
+
   return (
     <div className="app">
       <header className="header">
@@ -507,9 +545,9 @@ function App() {
         </button>
       </header>
 
-      {site ? (
+      {site && siteEnabled ? (
         <ControlSheet
-          site={site}
+          features={availableFeatures}
           forceJianpu={forceJianpu}
           forceBusy={forceBusy}
           forceError={forceError}
@@ -523,6 +561,15 @@ function App() {
           onFlatToSharpAction={handleFlatToSharpAction}
           onDownloadMusicXml={handleDownloadMusicXml}
         />
+      ) : null}
+
+      {showSiteDisabled ? (
+        <section className="empty">
+          <p>{site?.name}已在设置中停用，可打开设置重新开启。</p>
+          <button type="button" className="text-button" onClick={openOptions}>
+            打开设置
+          </button>
+        </section>
       ) : null}
 
       {detection.status === 'unsupported' ? (
@@ -544,8 +591,6 @@ function App() {
           </button>
         </section>
       ) : null}
-
-      {greeting ? <footer className="footer">{greeting}</footer> : null}
     </div>
   );
 }
