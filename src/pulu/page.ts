@@ -1,6 +1,6 @@
-import { installAccidentalsFeature } from './features/accidentals';
 import { installDownloadFeature } from './features/download';
 import { installForceJianpuFeature } from './features/force-jianpu';
+import { installPitchNotationFeature } from './features/pitch-notation';
 import {
   PULU_RENDER_STATE_REQUEST,
   PULU_RENDER_STATE_RESULT,
@@ -45,6 +45,6 @@ function installRenderStateListener() {
 export function installPuluPage() {
   installRenderStateListener();
   installForceJianpuFeature();
-  installAccidentalsFeature();
+  installPitchNotationFeature();
   installDownloadFeature();
 }

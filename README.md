@@ -63,10 +63,12 @@ src/
 │   ├── site.ts                # 站点信息、URL 判断、常量、功能清单
 │   ├── messages.ts            # PULU 专用消息与页面事件
 │   ├── bridge.ts              # 隔离世界：设置同步、消息转发
+│   ├── enharmonic.ts          # 相等音对、替换方向与变换规则
+│   ├── notation-preferences.ts # 替换方向配置的本地存储
 │   ├── page.ts                # MAIN world：安装页面功能
 │   └── features/              # 具体功能，后续新功能在此追加
 │       ├── force-jianpu.ts    # 详情接口修正 → 固定调简谱
-│       ├── accidentals.ts     # 降号 → 升号 / 恢复降号
+│       ├── pitch-notation.ts  # 替换音高记法 / 恢复原谱
 │       └── download.ts        # 下载当前 MusicXML
 ├── public/
 │   └── icon/                  # 扩展图标

@@ -2,18 +2,38 @@ import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import {
-  APPLY_PULU_FLAT_TO_SHARP,
-  type ApplyPuluFlatToSharpMessage,
+  createDefaultPuluNotationDirections,
+  hasActivePuluNotationDirections,
+  PULU_ENHARMONIC_PAIRS,
+  type PuluEnharmonicPitch,
+  type PuluJianpuAccidental,
+  type PuluNotationDirection,
+  type PuluNotationDirections,
+  type PuluNotationPairId,
+} from '@/pulu/enharmonic';
+import {
+  APPLY_PULU_PITCH_NOTATION,
+  type ApplyPuluPitchNotationMessage,
   DOWNLOAD_PULU_MUSICXML,
   type DownloadPuluMusicXmlMessage,
   type DownloadPuluMusicXmlResponse,
   GET_PULU_RENDER_STATE,
+  PULU_CONTENT_SCRIPT_PROTOCOL_VERSION,
+  type PuluPitchNotationAction,
   type PuluRenderStateResponse,
   SET_PULU_FORCE_JIANPU,
   type SetPuluForceJianpuMessage,
   type SetPuluSettingResponse,
 } from '@/pulu/messages';
-import { PULU_FEATURE_FORCE_JIANPU_ID, PULU_SITE } from '@/pulu/site';
+import {
+  getPuluNotationDirections,
+  savePuluNotationDirections,
+} from '@/pulu/notation-preferences';
+import {
+  PULU_FEATURE_FORCE_JIANPU_ID,
+  PULU_FEATURE_PITCH_NOTATION_ID,
+  PULU_SITE,
+} from '@/pulu/site';
 import {
   GET_PAGE_INFO,
   type GetPageInfoMessage,
@@ -55,29 +75,41 @@ interface SwitchRowProps {
   onToggle: (enabled: boolean) => void;
 }
 
-interface TransposeRowProps {
+interface PitchNotationRowProps {
   feature: ActionFeature;
   jianpuRendered: boolean;
+  staleContentScript: boolean;
+  directions: PuluNotationDirections;
   busy: boolean;
   notice: string;
   error: string;
-  onAction: (action: 'convert' | 'restore') => void;
+  onDirectionChange: (
+    pairId: PuluNotationPairId,
+    direction: PuluNotationDirection | null,
+  ) => void;
+  onAction: (action: PuluPitchNotationAction) => void;
 }
 
 interface ControlSheetProps {
   features: readonly SiteFeature[];
   forceJianpu: boolean;
   jianpuRendered: boolean;
+  staleContentScript: boolean;
   forceBusy: boolean;
   forceError: string;
-  convertBusy: boolean;
-  convertNotice: string;
-  convertError: string;
+  notationBusy: boolean;
+  notationNotice: string;
+  notationError: string;
+  notationDirections: PuluNotationDirections;
   downloadBusy: boolean;
   downloadNotice: string;
   downloadError: string;
   onToggleForceJianpu: (enabled: boolean) => void;
-  onFlatToSharpAction: (action: 'convert' | 'restore') => void;
+  onNotationDirectionChange: (
+    pairId: PuluNotationPairId,
+    direction: PuluNotationDirection | null,
+  ) => void;
+  onPitchNotationAction: (action: PuluPitchNotationAction) => void;
   onDownloadMusicXml: () => void;
 }
 
@@ -132,45 +164,117 @@ function SwitchRow({
   );
 }
 
-function TransposeRow({
+const ACCIDENTAL_LABELS: Record<PuluJianpuAccidental, string | null> = {
+  sharp: '♯',
+  flat: '♭',
+  natural: null,
+};
+
+function PitchToken({
+  pitch,
+  align,
+}: {
+  pitch: PuluEnharmonicPitch;
+  align: 'left' | 'right';
+}) {
+  const accidental = ACCIDENTAL_LABELS[pitch.accidental];
+  const upperDot = pitch.octaveShift > 0;
+  const lowerDot = pitch.octaveShift < 0;
+
+  return (
+    <span
+      className={`pitch-token pitch-token--${align}`}
+      role="img"
+      aria-label={pitch.label}
+    >
+      {accidental ? (
+        <span className="pitch-accidental" aria-hidden="true">
+          {accidental}
+        </span>
+      ) : null}
+      <span className="pitch-number-wrap" aria-hidden="true">
+        <span className="pitch-degree">{pitch.degree}</span>
+        {upperDot ? (
+          <span className="pitch-dot pitch-dot--upper">•</span>
+        ) : null}
+        {lowerDot ? (
+          <span className="pitch-dot pitch-dot--lower">•</span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+function PitchNotationRow({
   feature,
   jianpuRendered,
+  staleContentScript,
+  directions,
   busy,
   notice,
   error,
+  onDirectionChange,
   onAction,
-}: TransposeRowProps) {
+}: PitchNotationRowProps) {
+  const [expanded, setExpanded] = useState(false);
+  const panelId = `pitch-notation-panel-${feature.id}`;
+
   return (
-    <div className="sheet-section">
-      <div className="section-head">
-        <span className="section-rule" aria-hidden="true" />
-        <span className="section-title">{feature.name}</span>
-        <span className="section-symbol" aria-hidden="true">
-          {feature.symbol}
-        </span>
-      </div>
-      <div className="button-row">
-        <button
-          type="button"
-          className="button button--primary"
-          disabled={!jianpuRendered || busy}
-          onClick={() => onAction('convert')}
-        >
-          {busy ? '处理中…' : feature.actionLabel}
-        </button>
-        {feature.secondaryActionLabel ? (
+    <div className="sheet-section pitch-notation-section">
+      <div className="notation-toolbar">
+        <div className="notation-heading">
+          <span className="section-rule" aria-hidden="true" />
+          <span className="section-title">{feature.name}</span>
+        </div>
+        <div className="notation-actions">
           <button
             type="button"
-            className="button button--ghost"
-            disabled={!jianpuRendered || busy}
-            onClick={() => onAction('restore')}
+            className="button button--primary button--compact"
+            disabled={!jianpuRendered || staleContentScript || busy}
+            onClick={() => onAction('convert')}
           >
-            {feature.secondaryActionLabel}
+            {busy ? '处理中…' : feature.actionLabel}
           </button>
-        ) : null}
+          {feature.secondaryActionLabel ? (
+            <button
+              type="button"
+              className="button button--ghost button--compact"
+              disabled={!jianpuRendered || staleContentScript || busy}
+              onClick={() => onAction('restore')}
+            >
+              {feature.secondaryActionLabel}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="accordion-toggle"
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            aria-label={`${expanded ? '收起' : '展开'}${feature.name}配置`}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        </div>
       </div>
-      {!jianpuRendered ? (
-        <p className="helper">当前页面显示简谱时可转换</p>
+      {staleContentScript ? (
+        <p className="helper">
+          扩展已更新，请在扩展管理页重新加载扩展后刷新页面。
+        </p>
+      ) : !jianpuRendered ? (
+        <p className="helper">当前页面显示简谱时可替换记法</p>
       ) : null}
       {notice ? (
         <p className="feedback feedback--notice" role="status">
@@ -182,6 +286,59 @@ function TransposeRow({
           {error}
         </p>
       ) : null}
+      {expanded ? (
+        <div className="accordion-panel" id={panelId}>
+          <p className="accordion-hint">
+            选择每对相等音的替换方向，再点击「替换记法」。
+          </p>
+          <div className="enharmonic-list">
+            {PULU_ENHARMONIC_PAIRS.map((pair) => {
+              const direction = directions[pair.id] ?? null;
+
+              return (
+                <div className="enharmonic-row" key={pair.id}>
+                  <PitchToken pitch={pair.left} align="left" />
+                  <div className="direction-switch">
+                    <button
+                      type="button"
+                      className={`direction-button${direction === 'left' ? ' is-active' : ''}`}
+                      aria-pressed={direction === 'left'}
+                      aria-label={`将 ${pair.right.label} 替换为 ${pair.left.label}`}
+                      title={`${pair.right.label} → ${pair.left.label}`}
+                      disabled={busy}
+                      onClick={() =>
+                        onDirectionChange(
+                          pair.id,
+                          direction === 'left' ? null : 'left',
+                        )
+                      }
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      className={`direction-button${direction === 'right' ? ' is-active' : ''}`}
+                      aria-pressed={direction === 'right'}
+                      aria-label={`将 ${pair.left.label} 替换为 ${pair.right.label}`}
+                      title={`${pair.left.label} → ${pair.right.label}`}
+                      disabled={busy}
+                      onClick={() =>
+                        onDirectionChange(
+                          pair.id,
+                          direction === 'right' ? null : 'right',
+                        )
+                      }
+                    >
+                      →
+                    </button>
+                  </div>
+                  <PitchToken pitch={pair.right} align="right" />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -190,16 +347,19 @@ function ControlSheet({
   features,
   forceJianpu,
   jianpuRendered,
+  staleContentScript,
   forceBusy,
   forceError,
-  convertBusy,
-  convertNotice,
-  convertError,
+  notationBusy,
+  notationNotice,
+  notationError,
+  notationDirections,
   downloadBusy,
   downloadNotice,
   downloadError,
   onToggleForceJianpu,
-  onFlatToSharpAction,
+  onNotationDirectionChange,
+  onPitchNotationAction,
   onDownloadMusicXml,
 }: ControlSheetProps) {
   return (
@@ -218,16 +378,19 @@ function ControlSheet({
           );
         }
 
-        if (feature.id === 'flat-to-sharp') {
+        if (feature.id === PULU_FEATURE_PITCH_NOTATION_ID) {
           return (
-            <TransposeRow
+            <PitchNotationRow
               key={feature.id}
               feature={feature}
               jianpuRendered={jianpuRendered}
-              busy={convertBusy}
-              notice={convertNotice}
-              error={convertError}
-              onAction={onFlatToSharpAction}
+              staleContentScript={staleContentScript}
+              directions={notationDirections}
+              busy={notationBusy}
+              notice={notationNotice}
+              error={notationError}
+              onDirectionChange={onNotationDirectionChange}
+              onAction={onPitchNotationAction}
             />
           );
         }
@@ -275,11 +438,14 @@ function ControlSheet({
 function App() {
   const [forceJianpu, setForceJianpu] = useState(true);
   const [jianpuRendered, setJianpuRendered] = useState(false);
+  const [staleContentScript, setStaleContentScript] = useState(false);
   const [forceBusy, setForceBusy] = useState(false);
   const [forceError, setForceError] = useState('');
-  const [convertBusy, setConvertBusy] = useState(false);
-  const [convertError, setConvertError] = useState('');
-  const [convertNotice, setConvertNotice] = useState('');
+  const [notationBusy, setNotationBusy] = useState(false);
+  const [notationError, setNotationError] = useState('');
+  const [notationNotice, setNotationNotice] = useState('');
+  const [notationDirections, setNotationDirections] =
+    useState<PuluNotationDirections>(createDefaultPuluNotationDirections());
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const [downloadNotice, setDownloadNotice] = useState('');
@@ -293,17 +459,20 @@ function App() {
   useEffect(() => {
     let active = true;
 
-    void getSettings().then((settings) => {
-      if (active) {
-        setForceJianpu(
-          isFeatureEnabled(
-            settings,
-            PULU_SITE.id,
-            PULU_FEATURE_FORCE_JIANPU_ID,
-          ),
-        );
-      }
-    });
+    void Promise.all([getSettings(), getPuluNotationDirections()]).then(
+      ([settings, directions]) => {
+        if (active) {
+          setForceJianpu(
+            isFeatureEnabled(
+              settings,
+              PULU_SITE.id,
+              PULU_FEATURE_FORCE_JIANPU_ID,
+            ),
+          );
+          setNotationDirections(directions);
+        }
+      },
+    );
 
     return () => {
       active = false;
@@ -311,14 +480,14 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!convertNotice) {
+    if (!notationNotice) {
       return;
     }
 
-    const timer = window.setTimeout(() => setConvertNotice(''), 2600);
+    const timer = window.setTimeout(() => setNotationNotice(''), 2600);
 
     return () => window.clearTimeout(timer);
-  }, [convertNotice]);
+  }, [notationNotice]);
 
   useEffect(() => {
     if (!downloadNotice) {
@@ -333,11 +502,12 @@ function App() {
   const inspectActiveTab = useCallback(async () => {
     setDetection({ status: 'checking' });
     setForceError('');
-    setConvertError('');
-    setConvertNotice('');
+    setNotationError('');
+    setNotationNotice('');
     setDownloadError('');
     setDownloadNotice('');
     setJianpuRendered(false);
+    setStaleContentScript(false);
 
     try {
       const [tab] = await browser.tabs.query({
@@ -364,6 +534,13 @@ function App() {
           .catch(() => null),
       ]);
       setJianpuRendered(renderState?.jianpuRendered === true);
+      setStaleContentScript(
+        Boolean(
+          renderState &&
+            renderState.protocolVersion !==
+              PULU_CONTENT_SCRIPT_PROTOCOL_VERSION,
+        ),
+      );
       const site = getSupportedSite(page.siteId);
 
       if (site) {
@@ -409,8 +586,8 @@ function App() {
       setForceJianpu(enabled);
       setForceBusy(true);
       setForceError('');
-      setConvertError('');
-      setConvertNotice('');
+      setNotationError('');
+      setNotationNotice('');
 
       try {
         await setFeatureEnabled(
@@ -444,43 +621,84 @@ function App() {
     [activeTabId],
   );
 
-  const handleFlatToSharpAction = useCallback(
-    async (action: 'convert' | 'restore') => {
+  const handleNotationDirectionChange = useCallback(
+    (pairId: PuluNotationPairId, direction: PuluNotationDirection | null) => {
+      setNotationDirections((previous) => {
+        const next = { ...previous, [pairId]: direction };
+
+        void savePuluNotationDirections(next).catch(() => {});
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handlePitchNotationAction = useCallback(
+    async (action: PuluPitchNotationAction) => {
+      if (staleContentScript) {
+        setNotationError('扩展已更新，请在扩展管理页重新加载扩展后刷新页面。');
+        return;
+      }
+
       if (!jianpuRendered) {
-        setConvertError('当前页面未显示简谱。');
+        setNotationError('当前页面未显示简谱。');
         return;
       }
 
       if (!activeTabId) {
-        setConvertError('未找到当前标签页，请刷新后重试。');
+        setNotationError('未找到当前标签页，请刷新后重试。');
         return;
       }
 
-      setConvertBusy(true);
-      setConvertError('');
-      setConvertNotice('');
+      if (
+        action === 'convert' &&
+        !hasActivePuluNotationDirections(notationDirections)
+      ) {
+        setNotationError('请展开配置并选择至少一个替换方向。');
+        return;
+      }
+
+      setNotationBusy(true);
+      setNotationError('');
+      setNotationNotice('');
 
       try {
         const response = await browser.tabs.sendMessage<
-          ApplyPuluFlatToSharpMessage,
+          ApplyPuluPitchNotationMessage,
           SetPuluSettingResponse
         >(activeTabId, {
-          type: APPLY_PULU_FLAT_TO_SHARP,
+          type: APPLY_PULU_PITCH_NOTATION,
           action,
+          directions: notationDirections,
         });
 
         if (!response?.ok) {
-          throw new Error('Unsupported page');
+          throw new Error('PULU content script rejected the request');
         }
 
-        setConvertNotice(action === 'convert' ? '已转为升号' : '已恢复降号');
-      } catch {
-        setConvertError('操作失败，请刷新页面后重试。');
+        setNotationNotice(
+          action === 'convert' ? '已按配置替换记法' : '已恢复原谱',
+        );
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : '';
+
+        if (
+          /Receiving end|message port closed|Could not establish|content script rejected/i.test(
+            detail,
+          )
+        ) {
+          setStaleContentScript(true);
+          setNotationError(
+            '扩展已更新，请在扩展管理页重新加载扩展后刷新页面。',
+          );
+        } else {
+          setNotationError('操作失败，请刷新页面后重试。');
+        }
       } finally {
-        setConvertBusy(false);
+        setNotationBusy(false);
       }
     },
-    [activeTabId, jianpuRendered],
+    [activeTabId, jianpuRendered, notationDirections, staleContentScript],
   );
 
   const status = toStatusView(detection);
@@ -565,16 +783,19 @@ function App() {
           features={availableFeatures}
           forceJianpu={forceJianpu}
           jianpuRendered={jianpuRendered}
+          staleContentScript={staleContentScript}
           forceBusy={forceBusy}
           forceError={forceError}
-          convertBusy={convertBusy}
-          convertNotice={convertNotice}
-          convertError={convertError}
+          notationBusy={notationBusy}
+          notationNotice={notationNotice}
+          notationError={notationError}
+          notationDirections={notationDirections}
           downloadBusy={downloadBusy}
           downloadNotice={downloadNotice}
           downloadError={downloadError}
           onToggleForceJianpu={handleToggleForceJianpu}
-          onFlatToSharpAction={handleFlatToSharpAction}
+          onNotationDirectionChange={handleNotationDirectionChange}
+          onPitchNotationAction={handlePitchNotationAction}
           onDownloadMusicXml={handleDownloadMusicXml}
         />
       ) : null}

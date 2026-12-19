@@ -60,7 +60,7 @@ export function isPuluJianpuRenderedByDom(root: ParentNode): boolean {
 }
 
 export const PULU_FEATURE_FORCE_JIANPU_ID = 'force-jianpu';
-export const PULU_FEATURE_FLAT_TO_SHARP_ID = 'flat-to-sharp';
+export const PULU_FEATURE_PITCH_NOTATION_ID = 'pitch-notation';
 export const PULU_FEATURE_DOWNLOAD_MUSICXML_ID = 'download-musicxml';
 
 export const PULU_FEATURES: readonly SiteFeature[] = [
@@ -73,14 +73,14 @@ export const PULU_FEATURES: readonly SiteFeature[] = [
     control: 'switch',
   },
   {
-    // 将降半音（♭）及和弦根音改写为等音升半音（♯）。
-    id: PULU_FEATURE_FLAT_TO_SHARP_ID,
-    name: '变音记号',
-    description: '降半音 → 升半音',
-    symbol: '♭ → ♯',
+    // 按所选相等音方向替换简谱与和弦的音高记法。
+    id: PULU_FEATURE_PITCH_NOTATION_ID,
+    name: '替换音高记法',
+    description: '按相等音替换谱面记法',
+    symbol: '♯ ↔ ♭',
     control: 'action',
-    actionLabel: '转为升号',
-    secondaryActionLabel: '恢复降号',
+    actionLabel: '替换记法',
+    secondaryActionLabel: '恢复原谱',
   },
   {
     // 下载当前页面加载的原始 MusicXML。

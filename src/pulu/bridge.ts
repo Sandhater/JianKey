@@ -1,20 +1,22 @@
 import { browser } from 'wxt/browser';
 import { getSettings, isFeatureEnabled, isSiteEnabled } from '@/utils/settings';
+import { normalizePuluNotationDirections } from './enharmonic';
 import {
-  APPLY_PULU_FLAT_TO_SHARP,
-  type ApplyPuluFlatToSharpMessage,
+  APPLY_PULU_PITCH_NOTATION,
+  type ApplyPuluPitchNotationMessage,
   DOWNLOAD_PULU_MUSICXML,
   type DownloadPuluMusicXmlResponse,
   GET_PULU_RENDER_STATE,
+  PULU_CONTENT_SCRIPT_PROTOCOL_VERSION,
   PULU_DOWNLOAD_MUSICXML_REQUEST,
   PULU_DOWNLOAD_MUSICXML_RESULT,
-  PULU_FLAT_TO_SHARP_PAGE_EVENT,
+  PULU_PITCH_NOTATION_PAGE_EVENT,
   PULU_RENDER_STATE_REQUEST,
   PULU_RENDER_STATE_RESULT,
   type PuluDownloadMusicXmlRequestMessage,
   type PuluDownloadMusicXmlResultMessage,
-  type PuluFlatToSharpAction,
-  type PuluFlatToSharpPageMessage,
+  type PuluPitchNotationAction,
+  type PuluPitchNotationPageMessage,
   type PuluRenderStateResultMessage,
   SET_PULU_FORCE_JIANPU,
   type SetPuluForceJianpuMessage,
@@ -24,8 +26,8 @@ import {
   isPuluJianpuRenderedByDom,
   isPuluOrigin,
   PULU_FEATURE_DOWNLOAD_MUSICXML_ID,
-  PULU_FEATURE_FLAT_TO_SHARP_ID,
   PULU_FEATURE_FORCE_JIANPU_ID,
+  PULU_FEATURE_PITCH_NOTATION_ID,
   PULU_FORCE_JIANPU_FLAG_KEY,
   PULU_SITE,
 } from './site';
@@ -195,27 +197,28 @@ export function installPuluBridge() {
       return true;
     }
 
-    if (message?.type === APPLY_PULU_FLAT_TO_SHARP) {
+    if (message?.type === APPLY_PULU_PITCH_NOTATION) {
       if (!isPuluOrigin(location.href)) {
         sendResponse({ ok: false } satisfies SetPuluSettingResponse);
         return;
       }
 
-      void isFeatureActive(PULU_FEATURE_FLAT_TO_SHARP_ID).then((active) => {
+      void isFeatureActive(PULU_FEATURE_PITCH_NOTATION_ID).then((active) => {
         if (!active) {
           sendResponse({ ok: false } satisfies SetPuluSettingResponse);
           return;
         }
 
-        const { action } = message as ApplyPuluFlatToSharpMessage;
-        const normalized: PuluFlatToSharpAction =
+        const { action, directions } = message as ApplyPuluPitchNotationMessage;
+        const normalized: PuluPitchNotationAction =
           action === 'restore' ? 'restore' : 'convert';
 
         window.postMessage(
           {
-            type: PULU_FLAT_TO_SHARP_PAGE_EVENT,
+            type: PULU_PITCH_NOTATION_PAGE_EVENT,
             action: normalized,
-          } satisfies PuluFlatToSharpPageMessage,
+            directions: normalizePuluNotationDirections(directions),
+          } satisfies PuluPitchNotationPageMessage,
           location.origin,
         );
 
@@ -249,7 +252,10 @@ export function installPuluBridge() {
 
     if (message?.type === GET_PULU_RENDER_STATE) {
       void requestPuluRenderState().then((jianpuRendered) => {
-        sendResponse({ jianpuRendered });
+        sendResponse({
+          jianpuRendered,
+          protocolVersion: PULU_CONTENT_SCRIPT_PROTOCOL_VERSION,
+        });
       });
       return true;
     }
