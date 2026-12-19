@@ -1,15 +1,9 @@
 html,
 body {
-  max-height: 100vh;
-}
-
-html {
-  background: transparent;
+  max-height: 600px;
 }
 
 body {
   min-width: 360px;
   overflow: hidden;
-  border-radius: 14px;
-  background: transparent;
 }
