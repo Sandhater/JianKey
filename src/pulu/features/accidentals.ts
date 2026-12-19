@@ -4,7 +4,6 @@ import {
   type PuluFlatToSharpPageMessage,
 } from '../messages';
 import { isPuluSheetPath } from '../site';
-import { isForceJianpuApplied } from './force-jianpu';
 
 type PrintContextWindow = Window & {
   __musicXmlPrintContext?: { notationMode?: string };
@@ -49,14 +48,23 @@ function convertChordSymbolText(text: string): string {
 }
 
 function shouldConvertRenderedNow(): boolean {
-  if (!isForceJianpuApplied() || !isPuluSheetPath(location.pathname)) {
+  if (!isPuluSheetPath(location.pathname)) {
     return false;
   }
 
   const mode = (window as PrintContextWindow).__musicXmlPrintContext
     ?.notationMode;
 
-  return typeof mode !== 'string' || mode.startsWith('jianpu');
+  if (typeof mode === 'string') {
+    return mode.startsWith('jianpu');
+  }
+
+  // 某些页面版本未暴露 notationMode，此时以当前 SVG 的实际字体判断。
+  // 不再依赖强制简谱功能是否曾经改写过详情响应。
+  return (
+    document.querySelector('#score_root text[font-family="OSMDJianpu"]') !==
+    null
+  );
 }
 
 function rememberOriginalText(element: Element) {

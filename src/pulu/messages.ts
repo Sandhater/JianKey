@@ -2,6 +2,9 @@ export const SET_PULU_FORCE_JIANPU = 'jiankey:set-pulu-force-jianpu' as const;
 export const APPLY_PULU_FLAT_TO_SHARP =
   'jiankey:apply-pulu-flat-to-sharp' as const;
 export const DOWNLOAD_PULU_MUSICXML = 'jiankey:download-pulu-musicxml' as const;
+export const GET_PULU_RENDER_STATE = 'jiankey:get-pulu-render-state' as const;
+export const PULU_RENDER_STATE_REQUEST = 'jiankey:pulu-render-state-request';
+export const PULU_RENDER_STATE_RESULT = 'jiankey:pulu-render-state-result';
 
 export const PULU_FLAT_TO_SHARP_PAGE_EVENT =
   'jiankey:pulu-flat-to-sharp-action' as const;
@@ -32,6 +35,22 @@ export interface DownloadPuluMusicXmlResponse {
   ok: boolean;
   filename?: string;
   error?: string;
+}
+
+export interface PuluRenderStateResponse {
+  jianpuRendered: boolean;
+}
+
+export interface PuluRenderStateRequestMessage {
+  type: typeof PULU_RENDER_STATE_REQUEST;
+  requestId: string;
+}
+
+export interface PuluRenderStateResultMessage {
+  type: typeof PULU_RENDER_STATE_RESULT;
+  requestId: string;
+  notationMode?: string;
+  jianpuRendered: boolean;
 }
 
 export interface SetPuluSettingResponse {

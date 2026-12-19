@@ -5,18 +5,23 @@ import {
   type ApplyPuluFlatToSharpMessage,
   DOWNLOAD_PULU_MUSICXML,
   type DownloadPuluMusicXmlResponse,
+  GET_PULU_RENDER_STATE,
   PULU_DOWNLOAD_MUSICXML_REQUEST,
   PULU_DOWNLOAD_MUSICXML_RESULT,
   PULU_FLAT_TO_SHARP_PAGE_EVENT,
+  PULU_RENDER_STATE_REQUEST,
+  PULU_RENDER_STATE_RESULT,
   type PuluDownloadMusicXmlRequestMessage,
   type PuluDownloadMusicXmlResultMessage,
   type PuluFlatToSharpAction,
   type PuluFlatToSharpPageMessage,
+  type PuluRenderStateResultMessage,
   SET_PULU_FORCE_JIANPU,
   type SetPuluForceJianpuMessage,
   type SetPuluSettingResponse,
 } from './messages';
 import {
+  isPuluJianpuRenderedByDom,
   isPuluOrigin,
   PULU_FEATURE_DOWNLOAD_MUSICXML_ID,
   PULU_FEATURE_FLAT_TO_SHARP_ID,
@@ -24,6 +29,48 @@ import {
   PULU_FORCE_JIANPU_FLAG_KEY,
   PULU_SITE,
 } from './site';
+
+function requestPuluRenderState(): Promise<boolean> {
+  const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  return new Promise((resolve) => {
+    let timer = 0;
+
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== location.origin) {
+        return;
+      }
+
+      const data = event.data as Partial<PuluRenderStateResultMessage>;
+
+      if (
+        data.type !== PULU_RENDER_STATE_RESULT ||
+        data.requestId !== requestId
+      ) {
+        return;
+      }
+
+      cleanup();
+      resolve(data.jianpuRendered === true);
+    };
+
+    window.addEventListener('message', onMessage);
+    window.postMessage(
+      { type: PULU_RENDER_STATE_REQUEST, requestId },
+      location.origin,
+    );
+
+    timer = window.setTimeout(() => {
+      cleanup();
+      resolve(isPuluJianpuRenderedByDom(document));
+    }, 500);
+  });
+}
 
 /** 结合网站启用状态与功能开关，判断某个功能当前是否可用。 */
 async function isFeatureActive(featureId: string): Promise<boolean> {
@@ -197,6 +244,13 @@ export function installPuluBridge() {
         .then((response) => {
           sendResponse(response);
         });
+      return true;
+    }
+
+    if (message?.type === GET_PULU_RENDER_STATE) {
+      void requestPuluRenderState().then((jianpuRendered) => {
+        sendResponse({ jianpuRendered });
+      });
       return true;
     }
   });

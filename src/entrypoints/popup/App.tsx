@@ -7,6 +7,8 @@ import {
   DOWNLOAD_PULU_MUSICXML,
   type DownloadPuluMusicXmlMessage,
   type DownloadPuluMusicXmlResponse,
+  GET_PULU_RENDER_STATE,
+  type PuluRenderStateResponse,
   SET_PULU_FORCE_JIANPU,
   type SetPuluForceJianpuMessage,
   type SetPuluSettingResponse,
@@ -55,7 +57,7 @@ interface SwitchRowProps {
 
 interface TransposeRowProps {
   feature: ActionFeature;
-  enabled: boolean;
+  jianpuRendered: boolean;
   busy: boolean;
   notice: string;
   error: string;
@@ -65,6 +67,7 @@ interface TransposeRowProps {
 interface ControlSheetProps {
   features: readonly SiteFeature[];
   forceJianpu: boolean;
+  jianpuRendered: boolean;
   forceBusy: boolean;
   forceError: string;
   convertBusy: boolean;
@@ -131,7 +134,7 @@ function SwitchRow({
 
 function TransposeRow({
   feature,
-  enabled,
+  jianpuRendered,
   busy,
   notice,
   error,
@@ -150,7 +153,7 @@ function TransposeRow({
         <button
           type="button"
           className="button button--primary"
-          disabled={!enabled || busy}
+          disabled={!jianpuRendered || busy}
           onClick={() => onAction('convert')}
         >
           {busy ? '处理中…' : feature.actionLabel}
@@ -159,14 +162,16 @@ function TransposeRow({
           <button
             type="button"
             className="button button--ghost"
-            disabled={!enabled || busy}
+            disabled={!jianpuRendered || busy}
             onClick={() => onAction('restore')}
           >
             {feature.secondaryActionLabel}
           </button>
         ) : null}
       </div>
-      {!enabled ? <p className="helper">开启钢琴简谱后可转换</p> : null}
+      {!jianpuRendered ? (
+        <p className="helper">当前页面显示简谱时可转换</p>
+      ) : null}
       {notice ? (
         <p className="feedback feedback--notice" role="status">
           {notice}
@@ -184,6 +189,7 @@ function TransposeRow({
 function ControlSheet({
   features,
   forceJianpu,
+  jianpuRendered,
   forceBusy,
   forceError,
   convertBusy,
@@ -217,7 +223,7 @@ function ControlSheet({
             <TransposeRow
               key={feature.id}
               feature={feature}
-              enabled={forceJianpu}
+              jianpuRendered={jianpuRendered}
               busy={convertBusy}
               notice={convertNotice}
               error={convertError}
@@ -268,6 +274,7 @@ function ControlSheet({
 
 function App() {
   const [forceJianpu, setForceJianpu] = useState(true);
+  const [jianpuRendered, setJianpuRendered] = useState(false);
   const [forceBusy, setForceBusy] = useState(false);
   const [forceError, setForceError] = useState('');
   const [convertBusy, setConvertBusy] = useState(false);
@@ -330,6 +337,7 @@ function App() {
     setConvertNotice('');
     setDownloadError('');
     setDownloadNotice('');
+    setJianpuRendered(false);
 
     try {
       const [tab] = await browser.tabs.query({
@@ -343,12 +351,19 @@ function App() {
 
       setActiveTabId(tab.id);
 
-      const [page, settings] = await Promise.all([
+      const [page, settings, renderState] = await Promise.all([
         browser.tabs.sendMessage<GetPageInfoMessage, PageInfo>(tab.id, {
           type: GET_PAGE_INFO,
         }),
         getSettings(),
+        browser.tabs
+          .sendMessage<
+            { type: typeof GET_PULU_RENDER_STATE },
+            PuluRenderStateResponse
+          >(tab.id, { type: GET_PULU_RENDER_STATE })
+          .catch(() => null),
       ]);
+      setJianpuRendered(renderState?.jianpuRendered === true);
       const site = getSupportedSite(page.siteId);
 
       if (site) {
@@ -431,8 +446,8 @@ function App() {
 
   const handleFlatToSharpAction = useCallback(
     async (action: 'convert' | 'restore') => {
-      if (!forceJianpu) {
-        setConvertError('请先开启钢琴简谱。');
+      if (!jianpuRendered) {
+        setConvertError('当前页面未显示简谱。');
         return;
       }
 
@@ -465,7 +480,7 @@ function App() {
         setConvertBusy(false);
       }
     },
-    [activeTabId, forceJianpu],
+    [activeTabId, jianpuRendered],
   );
 
   const status = toStatusView(detection);
@@ -549,6 +564,7 @@ function App() {
         <ControlSheet
           features={availableFeatures}
           forceJianpu={forceJianpu}
+          jianpuRendered={jianpuRendered}
           forceBusy={forceBusy}
           forceError={forceError}
           convertBusy={convertBusy}

@@ -52,6 +52,13 @@ export function isPuluDetailInfoUrl(rawUrl: string | URL): boolean {
   }
 }
 
+/** 判断当前页面的 SVG 是否已经渲染为简谱。 */
+export function isPuluJianpuRenderedByDom(root: ParentNode): boolean {
+  return (
+    root.querySelector('#score_root text[font-family="OSMDJianpu"]') !== null
+  );
+}
+
 export const PULU_FEATURE_FORCE_JIANPU_ID = 'force-jianpu';
 export const PULU_FEATURE_FLAT_TO_SHARP_ID = 'flat-to-sharp';
 export const PULU_FEATURE_DOWNLOAD_MUSICXML_ID = 'download-musicxml';
